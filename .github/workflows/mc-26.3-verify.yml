@@ -29,10 +29,10 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Build
-        run: dotnet build MinecraftClient.sln -c Release -p:TreatWarningsAsErrors=false 2>&1 | tee build.log | tail -60
+        run: set -o pipefail && dotnet build MinecraftClient.sln -c Release -p:TreatWarningsAsErrors=false 2>&1 | tee build.log | tail -60
 
       - name: Test
-        run: dotnet test MinecraftClient.Tests/MinecraftClient.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" 2>&1 | tee test.log | tail -80
+        run: set -o pipefail && dotnet test MinecraftClient.Tests/MinecraftClient.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" 2>&1 | tee test.log | tail -80
 
       - name: Upload build and test logs
         if: always()

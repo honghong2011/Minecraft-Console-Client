@@ -8,7 +8,7 @@ using MinecraftClient.Mapping.EntityMetadataPalettes;
 using MinecraftClient.Mapping.EntityPalettes;
 using MinecraftClient.Protocol;
 using MinecraftClient.Protocol.Handlers;
-using MinecraftClient.Protocol.Handlers.Packet.s2c;
+using MinecraftClient.Protocol.Handlers.packet.s2c;
 using MinecraftClient.Protocol.Handlers.PacketPalettes;
 using MinecraftClient.Protocol.Handlers.StructuredComponents;
 using MinecraftClient.Protocol.Handlers.StructuredComponents.Components._26_3;
