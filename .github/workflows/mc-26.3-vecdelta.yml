@@ -33,7 +33,7 @@ jobs:
           unzip -q -o /tmp/s/server.jar "META-INF/versions/${inner}"
           curl -sSL -o /tmp/vf.jar "https://repo1.maven.org/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar"
           java -jar /tmp/vf.jar "META-INF/versions/${inner}" /tmp/dec > /tmp/vf.log 2>&1 || { tail -30 /tmp/vf.log; exit 1; }
-          for n in VecDelta PositionPath VecDeltaStep; do
+          for n in Relative PositionMoveRotation ClientboundPlayerChatPacket; do
             f=$(find /tmp/dec -path "*/$n.java" | head -1 || true)
             if [ -n "${f:-}" ]; then
               echo "########## BEGIN $n ##########"
