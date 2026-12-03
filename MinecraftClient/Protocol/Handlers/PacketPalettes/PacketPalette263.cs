@@ -217,7 +217,7 @@ public class PacketPalette263 : PacketTypePalette
             { 0x3C, PacketTypesOut.UpdateStructureBlock },
             { 0x3D, PacketTypesOut.SetTestBlock },
             { 0x3E, PacketTypesOut.UpdateSign },
-            { 0x3F, PacketTypesOut.Spectate },
+            { 0x3F, PacketTypesOut.SpectatorAction },
             { 0x40, PacketTypesOut.Spectate },
             { 0x41, PacketTypesOut.TestInstanceBlockAction },
             { 0x42, PacketTypesOut.PlayerBlockPlacement },

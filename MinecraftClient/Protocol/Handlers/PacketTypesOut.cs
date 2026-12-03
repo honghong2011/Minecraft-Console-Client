@@ -81,5 +81,6 @@ namespace MinecraftClient.Protocol.Handlers
         Attack,                      // Added in 26.1
         SetGameRule,                 // Added in 26.1
         Punch,                       // Added in 26.3
+        SpectatorAction,             // Added in 26.3 (split from Spectate)
     }
 }
