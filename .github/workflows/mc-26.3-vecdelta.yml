@@ -45,7 +45,7 @@ jobs:
           done
           if [ "$VF_OK" != "1" ]; then echo "vineflower download failed"; exit 1; fi
           java -jar /tmp/vf.jar "META-INF/versions/${inner}" /tmp/dec > /tmp/vf.log 2>&1 || { tail -30 /tmp/vf.log; exit 1; }
-          for n in Relative PositionMoveRotation ServerboundAcceptTeleportationPacket ServerboundMovePlayerPacket ClientboundPlayerPositionPacket ClientboundLoginPacket; do
+          for n in Relative PositionMoveRotation ServerboundAcceptTeleportationPacket ServerboundMovePlayerPacket ClientboundPlayerPositionPacket ClientboundLoginPacket ClientboundUpdateAdvancementsPacket ClientboundUpdateRecipesPacket; do
             f=$(find /tmp/dec -path "*/$n.java" | head -1 || true)
             if [ -n "${f:-}" ]; then
               echo "########## BEGIN $n ##########"
