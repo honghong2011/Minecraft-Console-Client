@@ -3718,12 +3718,6 @@ namespace MinecraftClient.Protocol.Handlers
                     }
                 }
 
-                if (protocolVersion >= MC_26_3_Version)
-                {
-                    dataTypes.ReadNextFloat(packetData); // positioned advancement x
-                    dataTypes.ReadNextFloat(packetData); // positioned advancement y
-                }
-
                 // Criteria and requirements differ by version
                 var requirements = new List<List<string>>();
 
@@ -3757,6 +3751,14 @@ namespace MinecraftClient.Protocol.Handlers
                 // sendsTelemetryEvent (added in 1.20, present in all versions since)
                 if (protocolVersion >= MC_1_20_Version)
                     dataTypes.ReadNextBool(packetData);
+
+                // 26.3 wraps each advancement in PositionedAdvancement, whose x/y
+                // coordinates follow the advancement payload itself.
+                if (protocolVersion >= MC_26_3_Version)
+                {
+                    dataTypes.ReadNextFloat(packetData); // positioned advancement x
+                    dataTypes.ReadNextFloat(packetData); // positioned advancement y
+                }
 
                 addedDefinitions[id] = (title, description, type, isHidden, requirements);
             }
