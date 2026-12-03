@@ -85,6 +85,7 @@ namespace MinecraftClient.Protocol.Handlers
         internal const int MC_1_21_11_Version = 774;
         internal const int MC_26_1_Version = 775;
         internal const int MC_26_2_Version = 776;
+        internal const int MC_26_3_Version = 777;
 
         private int compression_treshold = -1;
         private int autocomplete_transaction_id = 0;
@@ -146,21 +147,21 @@ namespace MinecraftClient.Protocol.Handlers
             lastSeenMessagesCollector = protocolVersion >= MC_1_19_3_Version ? new(20) : new(5);
             chunkBatchStartTime = GetNanos();
 
-            if (handler.GetTerrainEnabled() && protocolVersion > MC_26_2_Version)
+            if (handler.GetTerrainEnabled() && protocolVersion > MC_26_3_Version)
             {
                 log.Error($"§c{Translations.extra_terrainandmovement_disabled}");
                 handler.SetTerrainEnabled(false);
             }
 
             if (handler.GetInventoryEnabled() &&
-                protocolVersion is < MC_1_8_Version or > MC_26_2_Version)
+                protocolVersion is < MC_1_8_Version or > MC_26_3_Version)
             {
                 log.Error($"§c{Translations.extra_inventory_disabled}");
                 handler.SetInventoryEnabled(false);
             }
 
             if (handler.GetEntityHandlingEnabled() &&
-                protocolVersion is < MC_1_8_Version or > MC_26_2_Version)
+                protocolVersion is < MC_1_8_Version or > MC_26_3_Version)
             {
                 log.Error($"§c{Translations.extra_entity_disabled}");
                 handler.SetEntityHandlingEnabled(false);
@@ -169,8 +170,9 @@ namespace MinecraftClient.Protocol.Handlers
             Block.Palette = protocolVersion switch
             {
                 // Block palette
-                > MC_26_2_Version when handler.GetTerrainEnabled() =>
+                > MC_26_3_Version when handler.GetTerrainEnabled() =>
                     throw new NotImplementedException(Translations.exception_palette_block),
+                >= MC_26_3_Version => new Palette263(),
                 >= MC_26_2_Version => new Palette262(),
                 >= MC_26_1_Version => new Palette261(),
                 >= MC_1_21_9_Version => new Palette1219(),
@@ -195,8 +197,9 @@ namespace MinecraftClient.Protocol.Handlers
             entityPalette = protocolVersion switch
             {
                 // Entity palette
-                > MC_26_2_Version when handler.GetEntityHandlingEnabled() =>
+                > MC_26_3_Version when handler.GetEntityHandlingEnabled() =>
                     throw new NotImplementedException(Translations.exception_palette_entity),
+                >= MC_26_3_Version => new EntityPalette263(),
                 >= MC_26_2_Version => new EntityPalette262(),
                 >= MC_26_1_Version => new EntityPalette261(),
                 >= MC_1_21_11_Version => new EntityPalette12111(),
@@ -227,8 +230,9 @@ namespace MinecraftClient.Protocol.Handlers
             itemPalette = protocolVersion switch
             {
                 // Item palette
-                > MC_26_2_Version when handler.GetInventoryEnabled() =>
+                > MC_26_3_Version when handler.GetInventoryEnabled() =>
                     throw new NotImplementedException(Translations.exception_palette_item),
+                >= MC_26_3_Version => new ItemPalette263(),
                 >= MC_26_2_Version => new ItemPalette262(),
                 >= MC_26_1_Version => new ItemPalette261(),
                 >= MC_1_21_11_Version => new ItemPalette12111(),
@@ -691,6 +695,10 @@ namespace MinecraftClient.Protocol.Handlers
 
                             case ConfigurationPacketTypesIn.ShowDialog:
                                 HandleShowDialog(packetData, DialogPhase.Configuration);
+                                break;
+
+                            case ConfigurationPacketTypesIn.PostEffects:
+                                // 26.3 configuration-phase post effects; no client-side state needed.
                                 break;
 
                             // Ignore other packets at this stage
@@ -2677,6 +2685,12 @@ namespace MinecraftClient.Protocol.Handlers
                     }
 
                     break;
+                case PacketTypesIn.PostEffects:
+                case PacketTypesIn.AddTransientBlock:
+                case PacketTypesIn.SwingAnimation:
+                    // 26.3 additions that carry no state MCC tracks.
+                    break;
+
                 case PacketTypesIn.EntityPosition:
                     if (handler.GetEntityHandlingEnabled())
                     {
@@ -2835,7 +2849,7 @@ namespace MinecraftClient.Protocol.Handlers
                         // Also make a palette for field? Will be a lot of work
                         var healthField = protocolVersion switch
                         {
-                            > MC_26_2_Version => throw new NotImplementedException(Translations
+                            > MC_26_3_Version => throw new NotImplementedException(Translations
                                 .exception_palette_healthfield),
                             // 1.17 and above
                             >= MC_1_17_Version => 9,
