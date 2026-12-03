@@ -106,21 +106,35 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/mccrun
-          cat > /tmp/mccrun/MinecraftClient.ini <<'EOF'
-          [Main.General]
-          Login='Bot'
-          Server='127.0.0.1'
-          Port=25565
-
-          [Main.Advanced]
-          MinecraftVersion='auto'
-          EnableForge='no'
-
-          [Logging]
-          DebugMessages=true
-          ChatMessages=true
-          EOF
-          cat /tmp/mccrun/MinecraftClient.ini
+          cd /tmp/mccrun
+          # Let MCC write a fully valid default config, then patch only the fields we need.
+          timeout 60 dotnet run --project "$GITHUB_WORKSPACE/MinecraftClient/MinecraftClient.csproj" -c Release --no-build -- --help > /dev/null 2>&1 || true
+          if [ ! -f MinecraftClient.ini ]; then
+            echo "MCC did not generate a config; aborting"
+            ls -la
+            exit 1
+          fi
+          python3 - <<'PY'
+          import re, pathlib
+          p = pathlib.Path('/tmp/mccrun/MinecraftClient.ini')
+          t = p.read_text(encoding='utf-8')
+          def set_key(section, key, value, text):
+              pat = re.compile(r'(^\[' + re.escape(section) + r'\][^\[]*?)^' + re.escape(key) + r'\s*=.*$', re.M | re.S)
+              repl = r'\1' + key + ' = ' + value
+              new, n = pat.subn(repl, text)
+              if n == 0:
+                  pat2 = re.compile(r'(^\[' + re.escape(section) + r'\])', re.M)
+                  new = pat2.sub(r'\1\n' + key + ' = ' + value, text, count=1)
+              return new
+          t = set_key('Main.General', 'Login', "'Bot'", t)
+          t = set_key('Main.General', 'Server', "'127.0.0.1'", t)
+          t = set_key('Main.General', 'Port', '25565', t)
+          t = set_key('Main.General', 'Method', "'offline'", t)
+          t = set_key('Main.Advanced', 'MinecraftVersion', "'26.3'", t)
+          t = set_key('Main.Advanced', 'EnableForge', "'no'", t)
+          p.write_text(t, encoding='utf-8')
+          print(t[:2000])
+          PY
 
       - name: Run MCC against 26.3 server
         run: |
