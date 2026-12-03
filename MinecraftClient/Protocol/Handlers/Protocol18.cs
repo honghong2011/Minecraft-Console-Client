@@ -2702,10 +2702,11 @@ namespace MinecraftClient.Protocol.Handlers
                             // 26.3 packs the relative delta into a VarInt that carries the
                             // on-ground flag in bit 0 and the step count in the high bits.
                             var properties = dataTypes.ReadNextVarInt(packetData);
-                            var stepCount = properties >>> 1;
                             var isOnGround26 = (properties & 1) != 0;
-                            var packed = dataTypes.ReadNextVarLong(packetData);
-                            (deltaX, deltaY, deltaZ) = UnpackVecDelta(packed, stepCount);
+                            // VecDelta packs each axis into its own VarLong of the delta stream.
+                            deltaX = dataTypes.ReadNextVarLong(packetData) / 4096.0D;
+                            deltaY = dataTypes.ReadNextVarLong(packetData) / 4096.0D;
+                            deltaZ = dataTypes.ReadNextVarLong(packetData) / 4096.0D;
                             handler.OnEntityPosition(entityId, deltaX, deltaY, deltaZ, isOnGround26);
                             break;
                         }
