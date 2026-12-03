@@ -3600,7 +3600,19 @@ namespace MinecraftClient.Protocol.Handlers
                     break;
 
                 case PacketTypesIn.Advancements:
-                    HandleAdvancements(packetData);
+                    try
+                    {
+                        HandleAdvancements(packetData);
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or IndexOutOfRangeException
+                                               or ArgumentOutOfRangeException or InvalidDataException)
+                    {
+                        // Advancement payload layouts change frequently between versions.
+                        // A parse mismatch must never tear down an otherwise healthy session.
+                        if (Settings.Config.Logging.DebugMessages)
+                            log.Warn($"[MCC] Skipped unparsable Advancements packet: {ex.Message}");
+                    }
+
                     break;
 
                 case PacketTypesIn.SelectAdvancementTab:
