@@ -146,7 +146,11 @@ jobs:
           echo "=== assertions ==="
           FAIL=0
           grep -q "Server was successfully joined" mcc.log || { echo "FAIL: not joined"; FAIL=1; }
-          grep -qi "Exception\|Unhandled" mcc.log && { echo "WARN: exception text found"; grep -i "Exception" mcc.log | head -20; }
+          grep -q "Version is supported" mcc.log || { echo "FAIL: version not accepted"; FAIL=1; }
+          grep -q "protocol v777" mcc.log || { echo "FAIL: protocol is not 777"; FAIL=1; }
+          grep -q "Unhandled exception" mcc.log && { echo "FAIL: unhandled exception"; grep -A6 "Unhandled exception" mcc.log | head -20; FAIL=1; }
+          grep -q "Failed to process incoming packet" mcc.log && { echo "FAIL: packet processing error"; grep -oE "Failed to process incoming packet of type [A-Za-z]+" mcc.log | sort -u; FAIL=1; }
+          grep -q "Disconnected by Server" mcc.log && { echo "WARN: server disconnected the client"; }
           exit $FAIL
 
       - name: Upload logs
