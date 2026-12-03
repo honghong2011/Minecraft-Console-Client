@@ -3694,7 +3694,12 @@ namespace MinecraftClient.Protocol.Handlers
                 {
                     title = dataTypes.ReadNextChat(packetData);
                     description = dataTypes.ReadNextChat(packetData);
-                    dataTypes.ReadNextItemSlot(packetData, itemPalette); // icon - read and discard
+
+                    // 26.3 switched the advancement icon to ItemStackTemplate encoding.
+                    if (protocolVersion >= MC_26_3_Version)
+                        dataTypes.ReadNextItemStackTemplate(packetData, itemPalette); // icon - read and discard
+                    else
+                        dataTypes.ReadNextItemSlot(packetData, itemPalette); // icon - read and discard
 
                     int frameType = dataTypes.ReadNextVarInt(packetData);
                     type = frameType switch
