@@ -31,7 +31,19 @@ jobs:
           unzip -q -o /tmp/s/server.jar 'META-INF/versions.list'
           inner=$(awk '{print $NF}' META-INF/versions.list | head -1)
           unzip -q -o /tmp/s/server.jar "META-INF/versions/${inner}"
-          curl -sSL -o /tmp/vf.jar "https://repo1.maven.org/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar"
+          VF_URL="https://repo1.maven.org/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar"
+          VF_OK=0
+          for a in 1 2 3 4 5; do
+            rm -f /tmp/vf.jar
+            curl -sSL --retry 3 --retry-delay 2 -o /tmp/vf.jar "$VF_URL" || true
+            SZ=$(stat -c %s /tmp/vf.jar 2>/dev/null || echo 0)
+            echo "vineflower attempt $a size=$SZ"
+            if [ "$SZ" -gt 1000000 ]; then
+              if unzip -t /tmp/vf.jar > /dev/null 2>&1; then VF_OK=1; break; fi
+            fi
+            sleep 6
+          done
+          if [ "$VF_OK" != "1" ]; then echo "vineflower download failed"; exit 1; fi
           java -jar /tmp/vf.jar "META-INF/versions/${inner}" /tmp/dec > /tmp/vf.log 2>&1 || { tail -30 /tmp/vf.log; exit 1; }
           for n in Relative PositionMoveRotation ClientboundPlayerChatPacket; do
             f=$(find /tmp/dec -path "*/$n.java" | head -1 || true)
