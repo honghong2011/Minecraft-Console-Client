@@ -16,7 +16,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Print 4 remaining 26.3 classes
+      - name: Inspect ServerGamePacketListenerImpl movement handling
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -40,13 +40,11 @@ jobs:
           inner=$(awk '{print $NF}' META-INF/versions.list | head -1)
           unzip -q -o /tmp/s/server.jar "META-INF/versions/$inner"
           java -Xmx8G -jar /tmp/vf.jar "META-INF/versions/$inner" /tmp/dec > /tmp/vf.log 2>&1 || { tail -30 /tmp/vf.log; exit 1; }
-          for n in GameType SignTextSlot ShelfMushroomBlock ItemStack; do
-            f=$(find /tmp/dec -name "$n.java" | head -1 || true)
-            if [ -n "${f:-}" ]; then
-              echo "########## BEGIN $n ##########"
-              head -180 "$f"
-              echo "########## END $n ##########"
-            else
-              echo "########## MISSING $n ##########"
-            fi
-          done
+          f=$(find /tmp/dec -name "ServerGamePacketListenerImpl.java" | head -1)
+          echo "########## BEGIN MOVE_CHECK ##########"
+          grep -n -C 25 "invalid_player_movement\|handleAcceptTeleportPacket\|handleMovePlayer(" "$f" | head -160
+          echo "########## END MOVE_CHECK ##########"
+          f2=$(find /tmp/dec -name "ServerboundMovePlayerPacket.java" | head -1)
+          echo "########## BEGIN MOVE_PKT ##########"
+          cat "$f2"
+          echo "########## END MOVE_PKT ##########"
