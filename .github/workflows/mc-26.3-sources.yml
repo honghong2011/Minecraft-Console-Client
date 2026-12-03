@@ -37,24 +37,24 @@ jobs:
           java -jar /tmp/vf.jar "META-INF/versions/${inner}" /tmp/dec > /tmp/vf.log 2>&1 || { tail -30 /tmp/vf.log; exit 1; }
           find /tmp/dec -name '*.java' | wc -l
 
-      - name: Collect component and packet sources
+      - name: Collect sources
         run: |
           set -euo pipefail
           mkdir -p out/components out/packets
-          for n in SwingAnimation BlockTransformer VillagerFood Compostable CookingFuel BrewingFuel MobVisibility SignText DecoratedPotPatterns DyeColor; do
+          for n in SwingAnimation BlockTransformer VillagerFood Compostable CookingFuel BrewingFuel MobVisibility SignText DecoratedPotPatterns DyeColor ResolvableFloat ResolvableInt ResolvableNumber; do
             f=$(find /tmp/dec -path "*/$n.java" | head -1 || true)
-            if [ -n "${f:-}" ]; then cp "$f" "out/components/$n.java"; else echo "missing $n"; fi
+            if [ -n "${f:-}" ]; then cp "$f" "out/components/$n.java"; echo "ok $n"; else echo "missing $n"; fi
           done
           for p in ServerboundPunchPacket ServerboundSwingPacket ClientboundSwingAnimationPacket ClientboundAddTransientBlockPacket ClientboundPostEffectsPacket ClientboundMoveEntityPacket ClientboundEntityPositionSyncPacket ClientboundLevelChunkWithLightPacket ClientboundLevelChunkPacketData ClientboundPlayerChatPacket ServerboundPlayerActionPacket ServerboundInteractPacket ClientboundSetPlayerTeamPacket ClientboundAddEntityPacket ClientboundLoginPacket ClientboundRespawnPacket ClientboundPlayerPositionPacket; do
             f=$(find /tmp/dec -path "*/$p.java" | head -1 || true)
             if [ -n "${f:-}" ]; then cp "$f" "out/packets/$p.java"; else echo "missing $p"; fi
           done
-          ls -la out/components out/packets
+          ls out/components out/packets
 
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: mc-26.3-sources
+          name: mc-26.3-sources-v2
           path: out/**
           if-no-files-found: error
           retention-days: 30
