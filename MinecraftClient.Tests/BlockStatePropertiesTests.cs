@@ -61,7 +61,8 @@ public sealed class BlockStatePropertiesTests
         { "1.21.6", new Palette1216() },
         { "1.21.9", new Palette1219() },
         { "26.1", new Palette261() },
-        { "26.2", new Palette262() }
+        { "26.2", new Palette262() },
+        { "26.3", new Palette263() }
     };
 
     [Theory]

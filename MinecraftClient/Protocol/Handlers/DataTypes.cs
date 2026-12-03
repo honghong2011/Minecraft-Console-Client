@@ -1024,6 +1024,7 @@ namespace MinecraftClient.Protocol.Handlers
                             break;
                         case EntityMetaDataType.ZombieNautilusVariant: // ZombieNautilus Variant (1.21.11+)
                         case EntityMetaDataType.HumanoidArm: // Humanoid Arm (1.21.11+)
+                        case EntityMetaDataType.DyeColor: // DyeColor (26.3+)
                             value = ReadNextVarInt(cache);
                             break;
                         case EntityMetaDataType.ResolvableProfile: // ResolvableProfile (1.21.9+)
@@ -1098,6 +1099,44 @@ namespace MinecraftClient.Protocol.Handlers
         public void ReadNextLpVec3(Queue<byte> cache)
         {
             ReadNextLpVec3Values(cache);
+        }
+
+        private static double SanitizeLpVec3(double value) =>
+            double.IsNaN(value) ? 0.0 : Math.Clamp(value, -1.7179869183E10, 1.7179869183E10);
+
+        private static long PackLpVec3Axis(double value) =>
+            (long)Math.Round((value * 0.5 + 0.5) * 32766.0, MidpointRounding.AwayFromZero);
+
+        /// <summary>
+        /// Encode a Vec3 using Minecraft's LpVec3 wire format (matches net.minecraft.network.LpVec3.write).
+        /// </summary>
+        public static byte[] GetLpVec3(double x, double y, double z)
+        {
+            x = SanitizeLpVec3(x);
+            y = SanitizeLpVec3(y);
+            z = SanitizeLpVec3(z);
+
+            double chessboard = Math.Max(Math.Abs(x), Math.Max(Math.Abs(y), Math.Abs(z)));
+            if (chessboard < 3.051944088384301E-5)
+                return [0];
+
+            long scale = (long)Math.Ceiling(chessboard);
+            bool isPartial = (scale & 3L) != scale;
+            long markers = isPartial ? (scale & 3L) | 4L : scale;
+            long buffer = markers
+                | (PackLpVec3Axis(x / scale) << 3)
+                | (PackLpVec3Axis(y / scale) << 18)
+                | (PackLpVec3Axis(z / scale) << 33);
+
+            var bytes = new List<byte>(10)
+            {
+                (byte)buffer,
+                (byte)(buffer >> 8),
+            };
+            bytes.AddRange(GetInt((int)(buffer >> 16)));
+            if (isPartial)
+                bytes.AddRange(GetVarInt((int)(scale >> 2)));
+            return bytes.ToArray();
         }
 
         /// <summary>

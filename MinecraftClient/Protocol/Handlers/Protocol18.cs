@@ -991,8 +991,16 @@ namespace MinecraftClient.Protocol.Handlers
                             World.SetDimension(dimensionTypeName);
 
                         dataTypes.ReadNextLong(packetData); // Hashed world seed
-                        handler.OnGamemodeUpdate(Guid.Empty, dataTypes.ReadNextByte(packetData));
-                        dataTypes.ReadNextByte(packetData); // Previous Gamemode
+                        if (protocolVersion >= MC_26_3_Version)
+                        {
+                            handler.OnGamemodeUpdate(Guid.Empty, dataTypes.ReadNextVarInt(packetData));
+                            dataTypes.ReadNextVarInt(packetData); // Optional Previous Gamemode (OPTIONAL_VAR_INT)
+                        }
+                        else
+                        {
+                            handler.OnGamemodeUpdate(Guid.Empty, dataTypes.ReadNextByte(packetData));
+                            dataTypes.ReadNextByte(packetData); // Previous Gamemode
+                        }
                         dataTypes.ReadNextBool(packetData); // Is Debug
                         dataTypes.ReadNextBool(packetData); // Is Flat
                         var hasDeathLocation = dataTypes.ReadNextBool(packetData); // Has death location
@@ -1517,16 +1525,25 @@ namespace MinecraftClient.Protocol.Handlers
 
                     if (protocolVersion >= MC_1_15_Version)
                         dataTypes.ReadNextLong(packetData); // Hashed world seed - 1.15 and above
-                    dataTypes.ReadNextByte(packetData); // Gamemode
 
-                    switch (protocolVersion)
+                    if (protocolVersion >= MC_26_3_Version)
                     {
-                        case >= MC_1_16_Version:
-                            dataTypes.ReadNextByte(packetData); // Previous Game mode - 1.16 and above
-                            break;
-                        case < MC_1_16_Version:
-                            dataTypes.SkipNextString(packetData); // Level Type - 1.15 and below
-                            break;
+                        handler.OnGamemodeUpdate(Guid.Empty, dataTypes.ReadNextVarInt(packetData));
+                        dataTypes.ReadNextVarInt(packetData); // Optional Previous Game mode (OPTIONAL_VAR_INT)
+                    }
+                    else
+                    {
+                        dataTypes.ReadNextByte(packetData); // Gamemode
+
+                        switch (protocolVersion)
+                        {
+                            case >= MC_1_16_Version:
+                                dataTypes.ReadNextByte(packetData); // Previous Game mode - 1.16 and above
+                                break;
+                            case < MC_1_16_Version:
+                                dataTypes.SkipNextString(packetData); // Level Type - 1.15 and below
+                                break;
+                        }
                     }
 
                     if (protocolVersion >= MC_1_16_Version)
@@ -2802,9 +2819,22 @@ namespace MinecraftClient.Protocol.Handlers
                     if (handler.GetEntityHandlingEnabled())
                     {
                         var entityId = dataTypes.ReadNextVarInt(packetData);
-                        var yaw = dataTypes.ReadNextByte(packetData) * (1F / 256) * 360;
-                        var pitch = dataTypes.ReadNextByte(packetData) * (1F / 256) * 360;
-                        var isOnGround = dataTypes.ReadNextBool(packetData);
+                        bool isOnGround;
+                        float yaw, pitch;
+
+                        if (protocolVersion >= MC_26_3_Version)
+                        {
+                            // 26.3 ClientboundMoveEntityPacket.Rot writes onGround before yRot and xRot.
+                            isOnGround = dataTypes.ReadNextBool(packetData);
+                            yaw = dataTypes.ReadNextByte(packetData) * (1F / 256) * 360;
+                            pitch = dataTypes.ReadNextByte(packetData) * (1F / 256) * 360;
+                        }
+                        else
+                        {
+                            yaw = dataTypes.ReadNextByte(packetData) * (1F / 256) * 360;
+                            pitch = dataTypes.ReadNextByte(packetData) * (1F / 256) * 360;
+                            isOnGround = dataTypes.ReadNextBool(packetData);
+                        }
 
                         handler.OnEntityRotation(entityId, yaw, pitch, isOnGround);
                     }
@@ -3063,6 +3093,9 @@ namespace MinecraftClient.Protocol.Handlers
                                 dataTypes.ReadNextVarInt(packetData); // Weight
                             }
                         }
+
+                        if (protocolVersion >= MC_26_3_Version)
+                            dataTypes.ReadNextBool(packetData); // playSound (26.3+)
                     }
                     else
                     {
@@ -3435,7 +3468,9 @@ namespace MinecraftClient.Protocol.Handlers
                     var signLocation = dataTypes.ReadNextLocation(packetData);
                     var isFrontText = true;
 
-                    if (protocolVersion >= MC_1_20_Version)
+                    if (protocolVersion >= MC_26_3_Version)
+                        isFrontText = dataTypes.ReadNextVarInt(packetData) == 1; // SignTextSlot: 0=BACK, 1=FRONT
+                    else if (protocolVersion >= MC_1_20_Version)
                         isFrontText = dataTypes.ReadNextBool(packetData);
 
                     // TODO: Use
@@ -3532,12 +3567,41 @@ namespace MinecraftClient.Protocol.Handlers
                     if (handler.GetEntityHandlingEnabled())
                     {
                         var entityId = dataTypes.ReadNextVarInt(packetData);
-                        var x = dataTypes.ReadNextDouble(packetData);
-                        var y = dataTypes.ReadNextDouble(packetData);
-                        var z = dataTypes.ReadNextDouble(packetData);
-                        dataTypes.ReadNextDouble(packetData); // Delta movement X
-                        dataTypes.ReadNextDouble(packetData); // Delta movement Y
-                        dataTypes.ReadNextDouble(packetData); // Delta movement Z
+                        double x = 0, y = 0, z = 0;
+
+                        if (protocolVersion >= MC_26_3_Version)
+                        {
+                            // 26.3: PositionPath (VarInt type: 0=Linear Vec3, 1=Stepped List<PositionStep>)
+                            // followed by yRot (float), xRot (float), onGround (bool).
+                            var pathType = dataTypes.ReadNextVarInt(packetData);
+                            if (pathType == 0)
+                            {
+                                x = dataTypes.ReadNextDouble(packetData);
+                                y = dataTypes.ReadNextDouble(packetData);
+                                z = dataTypes.ReadNextDouble(packetData);
+                            }
+                            else
+                            {
+                                var stepCount = dataTypes.ReadNextVarInt(packetData);
+                                for (var i = 0; i < stepCount; i++)
+                                {
+                                    x = dataTypes.ReadNextDouble(packetData);
+                                    y = dataTypes.ReadNextDouble(packetData);
+                                    z = dataTypes.ReadNextDouble(packetData);
+                                    dataTypes.ReadNextVarInt(packetData); // tickOffset
+                                }
+                            }
+                        }
+                        else
+                        {
+                            x = dataTypes.ReadNextDouble(packetData);
+                            y = dataTypes.ReadNextDouble(packetData);
+                            z = dataTypes.ReadNextDouble(packetData);
+                            dataTypes.ReadNextDouble(packetData); // Delta movement X
+                            dataTypes.ReadNextDouble(packetData); // Delta movement Y
+                            dataTypes.ReadNextDouble(packetData); // Delta movement Z
+                        }
+
                         var yaw = dataTypes.ReadNextFloat(packetData);
                         var pitch = dataTypes.ReadNextFloat(packetData);
                         var isOnGround = dataTypes.ReadNextBool(packetData);
@@ -3600,19 +3664,7 @@ namespace MinecraftClient.Protocol.Handlers
                     break;
 
                 case PacketTypesIn.Advancements:
-                    try
-                    {
-                        HandleAdvancements(packetData);
-                    }
-                    catch (Exception ex) when (ex is InvalidOperationException or IndexOutOfRangeException
-                                               or ArgumentOutOfRangeException or System.IO.InvalidDataException)
-                    {
-                        // Advancement payload layouts change frequently between versions.
-                        // A parse mismatch must never tear down an otherwise healthy session.
-                        if (Settings.Config.Logging.DebugMessages)
-                            log.Warn($"[MCC] Skipped unparsable Advancements packet: {ex.Message}");
-                    }
-
+                    HandleAdvancements(packetData);
                     break;
 
                 case PacketTypesIn.SelectAdvancementTab:
@@ -3745,14 +3797,6 @@ namespace MinecraftClient.Protocol.Handlers
                     for (int c = 0; c < criteriaCount; c++)
                         dataTypes.ReadNextString(packetData); // criterion name only, no trigger data
                 }
-                else if (protocolVersion < MC_26_3_Version)
-                {
-                    // 1.20.2 through 26.2 still send the criteria map on the wire.
-                    int criteriaCount = dataTypes.ReadNextVarInt(packetData);
-                    for (int c = 0; c < criteriaCount; c++)
-                        dataTypes.ReadNextString(packetData); // criterion name only, no trigger data
-                }
-                // 26.3 dropped the criteria map from the wire entirely.
 
                 // Requirements (all versions)
                 int reqGroupCount = dataTypes.ReadNextVarInt(packetData);
@@ -5848,6 +5892,16 @@ namespace MinecraftClient.Protocol.Handlers
                     return true;
                 }
 
+                if (protocolVersion >= MC_26_3_Version)
+                {
+                    // 26.3 ServerboundInteractPacket: entityId, hand (VarInt), location (LpVec3), usingSecondaryAction (bool).
+                    fields.AddRange(DataTypes.GetVarInt(0)); // Main hand
+                    fields.AddRange(DataTypes.GetLpVec3(0, 0, 0));
+                    fields.AddRange(dataTypes.GetBool(false));
+                    SendPacket(PacketTypesOut.InteractEntity, fields);
+                    return true;
+                }
+
                 fields.AddRange(DataTypes.GetVarInt(type));
 
                 // Is player Sneaking (Only 1.16 and above)
@@ -5880,6 +5934,22 @@ namespace MinecraftClient.Protocol.Handlers
             {
                 List<byte> fields = new();
                 fields.AddRange(DataTypes.GetVarInt(EntityID));
+
+                if (protocolVersion >= MC_26_1_Version && type == (int)InteractType.Attack)
+                {
+                    SendPacket(PacketTypesOut.Attack, fields);
+                    return true;
+                }
+
+                if (protocolVersion >= MC_26_3_Version)
+                {
+                    fields.AddRange(DataTypes.GetVarInt(hand));
+                    fields.AddRange(DataTypes.GetLpVec3(X, Y, Z));
+                    fields.AddRange(dataTypes.GetBool(false));
+                    SendPacket(PacketTypesOut.InteractEntity, fields);
+                    return true;
+                }
+
                 fields.AddRange(DataTypes.GetVarInt(type));
                 fields.AddRange(dataTypes.GetFloat(X));
                 fields.AddRange(dataTypes.GetFloat(Y));
@@ -5913,6 +5983,22 @@ namespace MinecraftClient.Protocol.Handlers
             {
                 List<byte> fields = new();
                 fields.AddRange(DataTypes.GetVarInt(EntityID));
+
+                if (protocolVersion >= MC_26_1_Version && type == (int)InteractType.Attack)
+                {
+                    SendPacket(PacketTypesOut.Attack, fields);
+                    return true;
+                }
+
+                if (protocolVersion >= MC_26_3_Version)
+                {
+                    fields.AddRange(DataTypes.GetVarInt(hand));
+                    fields.AddRange(DataTypes.GetLpVec3(0, 0, 0));
+                    fields.AddRange(dataTypes.GetBool(false));
+                    SendPacket(PacketTypesOut.InteractEntity, fields);
+                    return true;
+                }
+
                 fields.AddRange(DataTypes.GetVarInt(type));
                 fields.AddRange(DataTypes.GetVarInt(hand));
                 // Is player Sneaking (Only 1.16 and above)
@@ -6534,11 +6620,12 @@ namespace MinecraftClient.Protocol.Handlers
 
                 List<byte> packet = new();
 
-                // 26.3 replaced the serverbound swing packet for the attack action with a
-                // fieldless punch packet. Non-attack swings keep using the legacy layout.
-                if (protocolVersion >= MC_26_3_Version && animation == 0)
+                // 26.3 removed serverbound/swing completely and replaced main-hand swing with
+                // the fieldless serverbound/punch packet.
+                if (protocolVersion >= MC_26_3_Version)
                 {
-                    SendPacket(PacketTypesOut.Punch, packet);
+                    if (animation == 0)
+                        SendPacket(PacketTypesOut.Punch, packet);
                     return true;
                 }
 
@@ -6620,12 +6707,24 @@ namespace MinecraftClient.Protocol.Handlers
 
                 List<byte> packet = new();
                 packet.AddRange(dataTypes.GetLocation(sign));
-                if (protocolVersion >= MC_1_20_Version)
-                    packet.AddRange(dataTypes.GetBool(isFrontText));
-                packet.AddRange(dataTypes.GetString(line1));
-                packet.AddRange(dataTypes.GetString(line2));
-                packet.AddRange(dataTypes.GetString(line3));
-                packet.AddRange(dataTypes.GetString(line4));
+                if (protocolVersion >= MC_26_3_Version)
+                {
+                    // 26.3 ServerboundSignUpdatePacket: pos, lines[4], SignTextSlot (0=BACK, 1=FRONT).
+                    packet.AddRange(dataTypes.GetString(line1));
+                    packet.AddRange(dataTypes.GetString(line2));
+                    packet.AddRange(dataTypes.GetString(line3));
+                    packet.AddRange(dataTypes.GetString(line4));
+                    packet.AddRange(DataTypes.GetVarInt(isFrontText ? 1 : 0));
+                }
+                else
+                {
+                    if (protocolVersion >= MC_1_20_Version)
+                        packet.AddRange(dataTypes.GetBool(isFrontText));
+                    packet.AddRange(dataTypes.GetString(line1));
+                    packet.AddRange(dataTypes.GetString(line2));
+                    packet.AddRange(dataTypes.GetString(line3));
+                    packet.AddRange(dataTypes.GetString(line4));
+                }
                 SendPacket(PacketTypesOut.UpdateSign, packet);
                 return true;
             }

@@ -11,7 +11,7 @@
 > continues 1.x protocol adaptation for newer Minecraft releases.
 >
 > **What "real support" means here** (no version-number-only stub):
-> - `MCHighestVersion` raised to `26.3", protocol constant `MC_26_3_Version = 777` wired through
+> - `MCHighestVersion` raised to `26.3`, protocol constant `MC_26_3_Version = 777` wired through
 >   version mapping, handler selection and every palette routing switch.
 > - `PacketPalette263` generated from the authoritative `26.3 server.jar --reports` `packets.json`,
 >   covering the configuration-phase `post_effects` insertion and the play-phase
