@@ -31,11 +31,16 @@ jobs:
           unzip -q -o /tmp/s/server.jar 'META-INF/versions.list'
           inner=$(awk '{print $NF}' META-INF/versions.list | head -1)
           unzip -q -o /tmp/s/server.jar "META-INF/versions/${inner}"
-          VF_URL="https://repo1.maven.org/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar"
+          VF_URL="https://github.com/Vineflower/vineflower/releases/download/1.11.1/vineflower-1.11.1.jar"
+          VF_FALLBACK="https://repo.maven.apache.org/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar"
           VF_OK=0
           for a in 1 2 3 4 5; do
             rm -f /tmp/vf.jar
             curl -sSL --retry 3 --retry-delay 2 -o /tmp/vf.jar "$VF_URL" || true
+            SZ=$(stat -c %s /tmp/vf.jar 2>/dev/null || echo 0)
+            if [ "$SZ" -lt 1000000 ]; then
+              curl -sSL --retry 3 --retry-delay 2 -o /tmp/vf.jar "$VF_FALLBACK" || true
+            fi
             SZ=$(stat -c %s /tmp/vf.jar 2>/dev/null || echo 0)
             echo "vineflower attempt $a size=$SZ"
             if [ "$SZ" -gt 1000000 ]; then
