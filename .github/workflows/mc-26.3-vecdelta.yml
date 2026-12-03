@@ -16,7 +16,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Decompile and copy targets
+      - name: Decompile and print targets
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -33,16 +33,13 @@ jobs:
           unzip -q -o /tmp/s/server.jar "META-INF/versions/${inner}"
           curl -sSL -o /tmp/vf.jar "https://repo1.maven.org/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar"
           java -jar /tmp/vf.jar "META-INF/versions/${inner}" /tmp/dec > /tmp/vf.log 2>&1 || { tail -30 /tmp/vf.log; exit 1; }
-          OUT="$GITHUB_WORKSPACE/out"
-          mkdir -p "$OUT"
-          for n in VecDelta PositionPath ResolvableFloat ResolvableInt ResolvableNumber BlockStateProvider; do
+          for n in VecDelta PositionPath VecDeltaStep; do
             f=$(find /tmp/dec -path "*/$n.java" | head -1 || true)
-            if [ -n "${f:-}" ]; then cp "$f" "$OUT/$n.java"; echo "ok $n"; else echo "missing $n"; fi
+            if [ -n "${f:-}" ]; then
+              echo "########## BEGIN $n ##########"
+              cat "$f"
+              echo "########## END $n ##########"
+            else
+              echo "########## MISSING $n ##########"
+            fi
           done
-          ls -la "$OUT"
-      - name: Upload
-        uses: actions/upload-artifact@v4
-        with:
-          name: mc-26.3-vecdelta
-          path: ${{ github.workspace }}/out/*.java
-          if-no-files-found: error
