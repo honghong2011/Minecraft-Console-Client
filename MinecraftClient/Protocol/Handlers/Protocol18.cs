@@ -2699,14 +2699,16 @@ namespace MinecraftClient.Protocol.Handlers
 
                         if (protocolVersion >= MC_26_3_Version)
                         {
-                            // 26.3 packs the relative delta into a VarInt that carries the
-                            // on-ground flag in bit 0 and the step count in the high bits.
+                            // 26.3: VarInt properties (bit0 onGround, bits1+ stepCount)
+                            // followed by VecDelta: 3 shorts when stepCount is 0,
+                            // otherwise stepCount * (VarInt ticks + 3 shorts).
                             var properties = dataTypes.ReadNextVarInt(packetData);
+                            var stepCount = properties >>> 1;
                             var isOnGround26 = (properties & 1) != 0;
-                            // VecDelta packs each axis into its own VarLong of the delta stream.
-                            deltaX = dataTypes.ReadNextVarLong(packetData) / 4096.0D;
-                            deltaY = dataTypes.ReadNextVarLong(packetData) / 4096.0D;
-                            deltaZ = dataTypes.ReadNextVarLong(packetData) / 4096.0D;
+                            (deltaX, deltaY, deltaZ) = ReadVecDelta26(packetData, stepCount);
+                            deltaX /= 4096.0D;
+                            deltaY /= 4096.0D;
+                            deltaZ /= 4096.0D;
                             handler.OnEntityPosition(entityId, deltaX, deltaY, deltaZ, isOnGround26);
                             break;
                         }
@@ -2738,6 +2740,22 @@ namespace MinecraftClient.Protocol.Handlers
                     {
                         var entityId = dataTypes.ReadNextVarInt(packetData);
                         double deltaX, deltaY, deltaZ;
+
+                        if (protocolVersion >= MC_26_3_Version)
+                        {
+                            // 26.3 PosRot: VarInt properties, VecDelta, then two rotation bytes.
+                            var properties = dataTypes.ReadNextVarInt(packetData);
+                            var stepCount = properties >>> 1;
+                            var isOnGround26 = (properties & 1) != 0;
+                            (deltaX, deltaY, deltaZ) = ReadVecDelta26(packetData, stepCount);
+                            var yaw26 = dataTypes.ReadNextByte(packetData) * (1F / 256) * 360;
+                            var pitch26 = dataTypes.ReadNextByte(packetData) * (1F / 256) * 360;
+                            deltaX /= (128 * 32);
+                            deltaY /= (128 * 32);
+                            deltaZ /= (128 * 32);
+                            handler.OnEntityPosition(entityId, deltaX, deltaY, deltaZ, yaw26, pitch26, isOnGround26);
+                            break;
+                        }
 
                         if (protocolVersion < MC_1_9_Version)
                         {
@@ -6427,6 +6445,31 @@ namespace MinecraftClient.Protocol.Handlers
             {
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Read a 26.3 VecDelta and return the summed short-encoded axis deltas.
+        /// </summary>
+        private (double X, double Y, double Z) ReadVecDelta26(Queue<byte> packetData, int stepCount)
+        {
+            if (stepCount <= 0)
+            {
+                var lx = dataTypes.ReadNextShort(packetData);
+                var ly = dataTypes.ReadNextShort(packetData);
+                var lz = dataTypes.ReadNextShort(packetData);
+                return (lx, ly, lz);
+            }
+
+            double sx = 0, sy = 0, sz = 0;
+            for (var i = 0; i < stepCount; i++)
+            {
+                dataTypes.ReadNextVarInt(packetData); // ticks
+                sx += dataTypes.ReadNextShort(packetData);
+                sy += dataTypes.ReadNextShort(packetData);
+                sz += dataTypes.ReadNextShort(packetData);
+            }
+
+            return (sx, sy, sz);
         }
 
         public bool SendAnimation(int animation, int playerId)

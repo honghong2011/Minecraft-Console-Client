@@ -81,8 +81,11 @@ jobs:
           d = pathlib.Path('/tmp/mcserver'); d.mkdir(parents=True, exist_ok=True)
           urllib.request.urlretrieve(meta['downloads']['server']['url'], d/'server.jar')
           (d/'eula.txt').write_text('eula=true\n')
-          (d/'server.properties').write_text('''online-mode=false
+          (d/'server.properties').write_text('''white-list=false
+          online-mode=false
           enforce-secure-profile=false
+          allow-flight=true
+          op-permission-level=4
           enable-rcon=true
           rcon.port=25575
           rcon.password=test123
