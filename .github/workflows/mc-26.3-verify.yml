@@ -68,7 +68,7 @@ jobs:
           python-version: '3.12'
 
       - name: Build MCC
-        run: dotnet build MinecraftClient/MinecraftClient.csproj -c Release
+        run: dotnet build MinecraftClient.sln -c Release
 
       - name: Start Minecraft 26.3 server
         run: |
