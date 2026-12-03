@@ -20,10 +20,18 @@
 > - `ItemPalette263` (1658 items), `Palette263` (35723 block states) and `EntityPalette263`
 >   (161 entities) generated from the 26.3 data generator reports, with every new `ItemType`,
 >   `Material` and `EntityType` enum member added.
-> - `StructuredComponentsRegistry263` rebuilt from the 26.3 component registry, with real
->   parser classes for the 13 newly introduced data components.
-> - Behaviour is gated on `protocolVersion >= MC_26_3_Version`, so every Minecraft version up to
->   26.2 keeps its previous code path.
+> - `EntityMetadataPalette263` (adds `DyeColor` at ID 43), `DeclareCommands` 26.3 argument
+>   registry (+5 new argument types), and `SupportedProtocols18` multi-version upgrade support.
+> - `StructuredComponentsRegistry263` rebuilt from the 26.3 component registry, with lossless
+>   codec implementations for all 13 newly introduced data components.
+> - Full 26.3 wire-format updates: `AcceptTeleportation` 6-field payload, `ClientTickEnd`
+>   tick delimiter, `VecDelta` entity movement, `PositionPath` entity position sync, `EntityRotation`,
+>   `ServerboundInteractPacket` (`LpVec3`), `Punch`, `Advancements` (`PositionedAdvancement` +
+>   `ItemStackTemplate`), `OpenSignEditor` / `UpdateSign` (`SignTextSlot`), and `Explosion`.
+> - Updated `Physics/BlockShapeData.json`, `Tui/MinimapBlockColors.json`, and
+>   `Tui/MinimapEntityCategories.json` for all 90 new blocks and 3 new entities.
+> - All 26.3 behavior is gated on `protocolVersion >= MC_26_3_Version`, preserving every earlier
+>   Minecraft version (1.4.6 to 26.2) and verified with xUnit tests + live MC 26.3 RCON E2E CI.
 
 <div align="center">
 

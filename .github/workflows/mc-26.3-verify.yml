@@ -266,6 +266,9 @@ jobs:
           rcon('execute as @e[type=minecraft:cat] run tp @s -2.5 -60 2.5 180 -10')
           time.sleep(2)
           mcc_cmd('entity', 2.5)
+          # Exercise 26.3 ServerboundInteractPacket (LpVec3) and Attack/Punch live!
+          mcc_cmd('entity PoplarBoat use', 1.5)
+          mcc_cmd('entity Wolf attack', 1.5)
 
           # 6. Teams
           rcon('team add t263')
@@ -316,19 +319,25 @@ jobs:
               '26.3 (protocol v777)',
               'Version is supported',
               'Server was successfully joined',
-              'DiamondSword',
+              'Features  Terrain Inventory Entity',
+              'Diamond Sword',
               'PoplarPlanks',
               'RedWoolStairs',
               'WhiteConcreteSlab',
               'WhiteCushion',
               'StrawBed',
               'AbandonedCampMap',
-              'OakSign',
-              'Cushion',
-              'PoplarBoat',
-              'Wolf',
-              'Cat',
-              'Frog',
+              'Oak Sign',
+              'Block type: RedWoolStairs',
+              'Block type: ShelfMushroom',
+              'Mining of the block located at X:2.00 Y:-60.00 Z:0.00 ends.',
+              'Type: Cushion',
+              'Type: PoplarBoat',
+              'Type: Wolf',
+              'Type: Cat',
+              'Type: Frog',
+              'Walking from',
+              'You have respawned.',
           ]
           for s in must_have_mcc:
               if s not in mcc:
