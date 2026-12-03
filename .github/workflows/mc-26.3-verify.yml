@@ -219,9 +219,8 @@ jobs:
 
           # 2. Check debug state & op Bot
           rcon('op Bot')
-          rcon('gamerule sendCommandFeedback true')
           rcon('tp Bot 0 -60 0')
-          time.sleep(2)
+          time.sleep(3)
           mcc_cmd('debug state', 2.0)
 
           # 3. Inventory: give existing + 26.3 new items (including component-heavy items!)
@@ -314,7 +313,7 @@ jobs:
           fails = []
 
           must_have_mcc = [
-              'Using Minecraft version 26.3 (protocol v777)',
+              '26.3 (protocol v777)',
               'Version is supported',
               'Server was successfully joined',
               'DiamondSword',

@@ -5773,6 +5773,13 @@ namespace MinecraftClient.Protocol.Handlers
                     lastSentHorizontalCollision = horizontalCollision;
 
                     SendPacket(packetType, payload);
+                    if (protocolVersion >= MC_26_3_Version)
+                    {
+                        // 26.3 enforces receivedPositionThisTick in ServerGamePacketListenerImpl.handleMovePlayer
+                        // and kicks with "Invalid move player packet received" if a second position packet arrives
+                        // before ServerboundClientTickEndPacket resets the flag.
+                        SendPacket(PacketTypesOut.ClientTickEnd, Array.Empty<byte>());
+                    }
                     return true;
                 }
                 catch (SocketException)
