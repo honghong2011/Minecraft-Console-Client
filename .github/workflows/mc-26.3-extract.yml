@@ -1,0 +1,232 @@
+name: MC 26.3 Extract Reports
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Resolve server jar urls
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          manifest = json.loads(urllib.request.urlopen('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json', timeout=60).read())
+          out = {}
+          for v in manifest['versions']:
+              if v['id'] in ('26.2', '26.3'):
+                  meta = json.loads(urllib.request.urlopen(v['url'], timeout=60).read())
+                  out[v['id']] = meta['downloads']['server']['url']
+                  print(v['id'], meta.get('javaVersion'))
+          with open('/tmp/server_urls.json', 'w') as f:
+              json.dump(out, f)
+          PY
+          cat /tmp/server_urls.json
+
+      - name: Download server jars
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/servers
+          python3 - <<'PY'
+          import json, urllib.request, pathlib
+          urls = json.load(open('/tmp/server_urls.json'))
+          for ver, url in urls.items():
+              dst = pathlib.Path('/tmp/servers') / ver / 'server.jar'
+              dst.parent.mkdir(parents=True, exist_ok=True)
+              print('downloading', ver)
+              urllib.request.urlretrieve(url, dst)
+              print(ver, dst.stat().st_size)
+          PY
+          ls -laR /tmp/servers
+
+      - name: Generate data reports
+        run: |
+          set -euo pipefail
+          for ver in 26.2 26.3; do
+            echo "=== reports for $ver ==="
+            mkdir -p "/tmp/reports/$ver"
+            java -DbundlerMainClass=net.minecraft.data.Main \
+              -jar "/tmp/servers/$ver/server.jar" \
+              --reports --output "/tmp/reports/$ver" || {
+                echo "primary command failed for $ver, trying alternate output layout"
+                java -DbundlerMainClass=net.minecraft.data.Main \
+                  -jar "/tmp/servers/$ver/server.jar" \
+                  --reports
+              }
+            echo "--- tree for $ver ---"
+            find "/tmp/reports/$ver" -maxdepth 3 -type f | head -30
+          done
+
+      - name: Locate generated report files
+        run: |
+          set -euo pipefail
+          find /tmp/reports -name 'registries.json' -o -name 'blocks.json' -o -name 'packets.json' | sort
+
+      - name: Download Vineflower
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tools
+          url=$(curl -sSL https://api.github.com/repos/Vineflower/vineflower/releases/latest | python3 -c "import json,sys; d=json.load(sys.stdin); print(next(a['browser_download_url'] for a in d['assets'] if a['name'].endswith('.jar') and 'vineflower' in a['name'].lower()))")
+          echo "vineflower url: $url"
+          curl -sSL -o /tmp/tools/vineflower.jar "$url"
+          ls -la /tmp/tools
+
+      - name: Extract inner server jar and decompile
+        run: |
+          set -euo pipefail
+          for ver in 26.2 26.3; do
+            echo "=== decompile $ver ==="
+            work="/tmp/decompile/$ver"
+            mkdir -p "$work"
+            (cd "$work" && unzip -q -o "/tmp/servers/$ver/server.jar" 'META-INF/versions.list' || true)
+            if [ -f "$work/META-INF/versions.list" ]; then
+              inner=$(awk '{print $NF}' "$work/META-INF/versions.list" | head -1)
+              echo "inner=$inner"
+              (cd "$work" && unzip -q -o "/tmp/servers/$ver/server.jar" "META-INF/versions/$inner")
+              target="$work/META-INF/versions/$inner"
+            else
+              target="/tmp/servers/$ver/server.jar"
+            fi
+            java -jar /tmp/tools/vineflower.jar "$target" "/tmp/decompiled/$ver" > /tmp/vineflower-$ver.log 2>&1 || {
+              echo "vineflower failed for $ver"
+              tail -40 /tmp/vineflower-$ver.log
+              exit 1
+            }
+            echo "--- decompiled file count $ver ---"
+            find "/tmp/decompiled/$ver" -name '*.java' | wc -l
+          done
+
+      - name: Copy authoritative reports to workspace
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/26.3 artifacts/26.2
+          for ver in 26.2 26.3; do
+            for f in registries.json blocks.json packets.json; do
+              src=$(find /tmp/reports/$ver -name "$f" | head -1 || true)
+              if [ -n "${src:-}" ]; then
+                cp "$src" "artifacts/$ver/$f"
+              fi
+            done
+          done
+          ls -laR artifacts
+
+      - name: Copy key decompiled sources for diffing
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/sources/26.2 artifacts/sources/26.3
+          copy_if_exists() {
+            ver=$1; rel=$2; out=$3
+            src="/tmp/decompiled/$ver/$rel"
+            if [ -f "$src" ]; then
+              mkdir -p "$(dirname "artifacts/sources/$ver/$out")"
+              cp "$src" "artifacts/sources/$ver/$out"
+            fi
+          }
+          for ver in 26.2 26.3; do
+            copy_if_exists $ver "net/minecraft/network/protocol/game/GameProtocols.java" "GameProtocols.java"
+            copy_if_exists $ver "net/minecraft/network/protocol/configuration/ConfigurationProtocols.java" "ConfigurationProtocols.java"
+            copy_if_exists $ver "net/minecraft/network/syncher/EntityDataSerializers.java" "EntityDataSerializers.java"
+            copy_if_exists $ver "net/minecraft/core/component/DataComponents.java" "DataComponents.java"
+            copy_if_exists $ver "net/minecraft/commands/synchronization/ArgumentTypeInfos.java" "ArgumentTypeInfos.java"
+            copy_if_exists $ver "net/minecraft/world/entity/EntityType.java" "EntityType.java"
+            copy_if_exists $ver "net/minecraft/world/entity/EntityTypes.java" "EntityTypes.java"
+            copy_if_exists $ver "net/minecraft/world/level/block/Blocks.java" "Blocks.java"
+            copy_if_exists $ver "net/minecraft/world/item/Items.java" "Items.java"
+          done
+          find artifacts/sources -name '*.java' | sort
+          du -sh artifacts
+
+      - name: Run registry diff
+        run: |
+          set -euo pipefail
+          REPORTS262=$(find /tmp/reports/26.2 -name 'registries.json' | head -1)
+          REPORTS263=$(find /tmp/reports/26.3 -name 'registries.json' | head -1)
+          echo "$REPORTS262" > artifacts/report-paths.txt
+          echo "$REPORTS263" >> artifacts/report-paths.txt
+          if [ -f tools/diff_registries.py ]; then
+            python3 tools/diff_registries.py 26.2 26.3 --registry "$REPORTS263" > artifacts/registry-diff.txt 2>&1 || echo "diff_registries failed, see log" >> artifacts/registry-diff.txt
+          fi
+          head -80 artifacts/registry-diff.txt || true
+
+      - name: Compare packets.json across versions
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          out = pathlib.Path('artifacts/packet-compare.txt')
+          lines = []
+          files = {}
+          for ver in ('26.2', '26.3'):
+              p = pathlib.Path(f'artifacts/{ver}/packets.json')
+              if p.exists():
+                  files[ver] = json.loads(p.read_text())
+          if len(files) == 2:
+              def flatten(d, prefix=''):
+                  rows = set()
+                  if isinstance(d, dict):
+                      for k, v in d.items():
+                          rows |= flatten(v, prefix + '/' + str(k))
+                  elif isinstance(d, list):
+                      for i, v in enumerate(d):
+                          rows |= flatten(v, prefix + f'[{i}]')
+                  else:
+                      rows.add(prefix + '=' + str(d))
+                  return rows
+              for state in sorted(set(list(files['26.2'].keys()) + list(files['26.3'].keys()))):
+                  a = files['26.2'].get(state)
+                  b = files['26.3'].get(state)
+                  lines.append(f'=== state: {state} ===')
+                  ra = json.dumps(a, sort_keys=True) if a is not None else '<missing>'
+                  rb = json.dumps(b, sort_keys=True) if b is not None else '<missing>'
+                  lines.append('IDENTICAL' if ra == rb else 'DIFFERS')
+              out.write_text('\n'.join(lines))
+              print('\n'.join(lines))
+          else:
+              out.write_text('packets.json missing for one version')
+          PY
+
+      - name: Summarize registry counts
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          lines = []
+          for ver in ('26.2', '26.3'):
+              p = pathlib.Path(f'artifacts/{ver}/registries.json')
+              if not p.exists():
+                  lines.append(f'{ver}: registries.json missing')
+                  continue
+              d = json.loads(p.read_text())
+              lines.append(f'== {ver} ==')
+              for reg in ('minecraft:item', 'minecraft:block', 'minecraft:entity_type', 'minecraft:data_component_type', 'minecraft:command_argument_type'):
+                  entries = d.get(reg, {}).get('entries', {})
+                  lines.append(f'  {reg}: {len(entries)}')
+          pathlib.Path('artifacts/registry-counts.txt').write_text('\n'.join(lines))
+          print('\n'.join(lines))
+          PY
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mc-26.3-extract
+          path: artifacts/**
+          if-no-files-found: error
+          retention-days: 30
