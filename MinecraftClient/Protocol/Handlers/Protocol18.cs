@@ -3734,6 +3734,14 @@ namespace MinecraftClient.Protocol.Handlers
                     for (int c = 0; c < criteriaCount; c++)
                         dataTypes.ReadNextString(packetData); // criterion name only, no trigger data
                 }
+                else if (protocolVersion < MC_26_3_Version)
+                {
+                    // 1.20.2 through 26.2 still send the criteria map on the wire.
+                    int criteriaCount = dataTypes.ReadNextVarInt(packetData);
+                    for (int c = 0; c < criteriaCount; c++)
+                        dataTypes.ReadNextString(packetData); // criterion name only, no trigger data
+                }
+                // 26.3 dropped the criteria map from the wire entirely.
 
                 // Requirements (all versions)
                 int reqGroupCount = dataTypes.ReadNextVarInt(packetData);
