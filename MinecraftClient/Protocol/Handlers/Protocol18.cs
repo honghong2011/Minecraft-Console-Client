@@ -6423,6 +6423,14 @@ namespace MinecraftClient.Protocol.Handlers
 
                 List<byte> packet = new();
 
+                // 26.3 replaced the serverbound swing packet for the attack action with a
+                // fieldless punch packet. Non-attack swings keep using the legacy layout.
+                if (protocolVersion >= MC_26_3_Version && animation == 0)
+                {
+                    SendPacket(PacketTypesOut.Punch, packet);
+                    return true;
+                }
+
                 switch (protocolVersion)
                 {
                     case < MC_1_8_Version:

@@ -11,6 +11,9 @@ namespace MinecraftClient.Inventory
     /// </summary>
     public enum ItemType
     {
+        Unknown = -2, // Unsupported item type (Forge mod custom item...)
+        Null = -1, // Unspecified item type (Used in the network protocol)
+
         AbandonedCampMap,
         AcaciaBoat,
         AcaciaButton,

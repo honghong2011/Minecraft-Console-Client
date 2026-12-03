@@ -41,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out/components out/packets
-          for n in SwingAnimation BlockTransformer VillagerFood Compostable CookingFuel BrewingFuel MobVisibility SignText DecoratedPotPatterns DyeColor ResolvableFloat ResolvableInt ResolvableNumber; do
+          for n in SwingAnimation BlockTransformer VillagerFood Compostable CookingFuel BrewingFuel MobVisibility SignText DecoratedPotPatterns DyeColor ResolvableFloat ResolvableInt ResolvableNumber VecDelta PositionPath BlockStateProvider; do
             f=$(find /tmp/dec -path "*/$n.java" | head -1 || true)
             if [ -n "${f:-}" ]; then cp "$f" "out/components/$n.java"; echo "ok $n"; else echo "missing $n"; fi
           done
