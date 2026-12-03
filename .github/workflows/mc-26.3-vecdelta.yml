@@ -43,5 +43,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mc-26.3-vecdelta
-          path: out/*.java
+          path: ${{ github.workspace }}/out/*.java
           if-no-files-found: error
