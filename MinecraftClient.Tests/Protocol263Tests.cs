@@ -75,9 +75,9 @@ public sealed class Protocol263Tests
         Assert.Equal(ItemType.AbandonedCampMap, items.FromId(items.ToId(ItemType.AbandonedCampMap)));
 
         var entities = new EntityPalette263();
-        Assert.Equal(EntityType.Cushion, entities.FromId(entities.ToId(EntityType.Cushion)));
-        Assert.Equal(EntityType.PoplarBoat, entities.FromId(entities.ToId(EntityType.PoplarBoat)));
-        Assert.Equal(EntityType.PoplarChestBoat, entities.FromId(entities.ToId(EntityType.PoplarChestBoat)));
+        Assert.Equal(EntityType.Cushion, entities.FromId(33));
+        Assert.Equal(EntityType.PoplarBoat, entities.FromId(106));
+        Assert.Equal(EntityType.PoplarChestBoat, entities.FromId(107));
 
         var blocks = new Palette263();
         bool foundShelfMushroom = false;
