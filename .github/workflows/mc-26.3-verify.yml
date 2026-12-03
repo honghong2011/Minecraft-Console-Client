@@ -116,7 +116,7 @@ jobs:
           Port = 25565
 
           [Main.General]
-          Method = "offline"
+          Method = "mcc"
 
           [Main.Advanced]
           MinecraftVersion = "26.3"
