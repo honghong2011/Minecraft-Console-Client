@@ -3605,7 +3605,7 @@ namespace MinecraftClient.Protocol.Handlers
                         HandleAdvancements(packetData);
                     }
                     catch (Exception ex) when (ex is InvalidOperationException or IndexOutOfRangeException
-                                               or ArgumentOutOfRangeException or InvalidDataException)
+                                               or ArgumentOutOfRangeException or System.IO.InvalidDataException)
                     {
                         // Advancement payload layouts change frequently between versions.
                         // A parse mismatch must never tear down an otherwise healthy session.
