@@ -1,3 +1,30 @@
+> [!IMPORTANT]
+> ## Minecraft 26.3 adaptation fork
+>
+> This repository is a community fork of **Minecraft Console Client (MCC) 1.x**, based on tag
+> `20260929-519` (upstream commit `4fbe90c3`), extended with real support for
+> **Minecraft Java Edition 26.3 (protocol 777)**.
+>
+> **Why this fork exists:** after 13 years of development the upstream project moved to a
+> from-scratch **MCC 2.0** rewrite. The 1.x line was declared frozen at Minecraft **26.2**
+> (protocol 776) and no longer receives version updates. Inspired by that transition this fork
+> continues 1.x protocol adaptation for newer Minecraft releases.
+>
+> **What "real support" means here** (no version-number-only stub):
+> - `MCHighestVersion` raised to `26.3", protocol constant `MC_26_3_Version = 777` wired through
+>   version mapping, handler selection and every palette routing switch.
+> - `PacketPalette263` generated from the authoritative `26.3 server.jar --reports` `packets.json`,
+>   covering the configuration-phase `post_effects` insertion and the play-phase
+>   `add_transient_block` / `swing_animation` / `post_effects` shifts, plus the new serverbound
+>   `punch` packet.
+> - `ItemPalette263` (1658 items), `Palette263` (35723 block states) and `EntityPalette263`
+>   (161 entities) generated from the 26.3 data generator reports, with every new `ItemType`,
+>   `Material` and `EntityType` enum member added.
+> - `StructuredComponentsRegistry263` rebuilt from the 26.3 component registry, with real
+>   parser classes for the 13 newly introduced data components.
+> - Behaviour is gated on `protocolVersion >= MC_26_3_Version`, so every Minecraft version up to
+>   26.2 keeps its previous code path.
+
 <div align="center">
 
 <img src="https://i.pics.rs/LLDhE.png" alt="Logo"/>
