@@ -2697,6 +2697,19 @@ namespace MinecraftClient.Protocol.Handlers
                         var entityId = dataTypes.ReadNextVarInt(packetData);
                         double deltaX, deltaY, deltaZ;
 
+                        if (protocolVersion >= MC_26_3_Version)
+                        {
+                            // 26.3 packs the relative delta into a VarInt that carries the
+                            // on-ground flag in bit 0 and the step count in the high bits.
+                            var properties = dataTypes.ReadNextVarInt(packetData);
+                            var stepCount = properties >>> 1;
+                            var isOnGround26 = (properties & 1) != 0;
+                            var packed = dataTypes.ReadNextVarLong(packetData);
+                            (deltaX, deltaY, deltaZ) = UnpackVecDelta(packed, stepCount);
+                            handler.OnEntityPosition(entityId, deltaX, deltaY, deltaZ, isOnGround26);
+                            break;
+                        }
+
                         if (protocolVersion < MC_1_9_Version)
                         {
                             deltaX = Convert.ToDouble(dataTypes.ReadNextByte(packetData));
