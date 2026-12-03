@@ -139,6 +139,10 @@ jobs:
           timeout 150 dotnet run --project "$GITHUB_WORKSPACE/MinecraftClient/MinecraftClient.csproj" -c Release --no-build -- /tmp/mccrun/MinecraftClient.ini < /dev/null > mcc.log 2>&1 || true
           echo "=== MCC LOG (tail) ==="
           tail -80 mcc.log
+          echo "=== SERVER LOG TAIL ==="
+          tail -60 /tmp/mcserver/server.log || true
+          echo "=== SERVER DECODE ERRORS ==="
+          grep -iE "decod|exception|error" /tmp/mcserver/server.log | tail -20 || true
           echo "=== assertions ==="
           FAIL=0
           grep -q "Server was successfully joined" mcc.log || { echo "FAIL: not joined"; FAIL=1; }
