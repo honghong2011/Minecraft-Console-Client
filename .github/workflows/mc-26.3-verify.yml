@@ -1,0 +1,147 @@
+name: MC 26.3 Verify
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/mc-26.3]
+    paths:
+      - 'MinecraftClient/**'
+      - '.github/workflows/mc-26.3-verify.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build MinecraftClient.sln -c Release -p:TreatWarningsAsErrors=false 2>&1 | tee build.log | tail -60
+
+      - name: Test
+        run: dotnet test MinecraftClient.Tests/MinecraftClient.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" 2>&1 | tail -60
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: build-and-test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build MCC
+        run: dotnet build MinecraftClient/MinecraftClient.csproj -c Release
+
+      - name: Start Minecraft 26.3 server
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, urllib.request, pathlib
+          m = json.loads(urllib.request.urlopen('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json', timeout=60).read())
+          url = next(v['url'] for v in m['versions'] if v['id'] == '26.3')
+          meta = json.loads(urllib.request.urlopen(url, timeout=60).read())
+          d = pathlib.Path('/tmp/mcserver'); d.mkdir(parents=True, exist_ok=True)
+          urllib.request.urlretrieve(meta['downloads']['server']['url'], d/'server.jar')
+          (d/'eula.txt').write_text('eula=true\n')
+          (d/'server.properties').write_text('''online-mode=false
+          enforce-secure-profile=false
+          enable-rcon=true
+          rcon.port=25575
+          rcon.password=test123
+          level-type=minecraft\\:flat
+          spawn-protection=0
+          max-tick-time=-1
+          view-distance=4
+          simulation-distance=4
+          ''')
+          print('prepared')
+          PY
+          cd /tmp/mcserver
+          nohup java -Xmx2G -jar server.jar nogui > server.log 2>&1 &
+          for i in $(seq 1 120); do
+            if grep -q 'Done (' server.log 2>/dev/null; then echo "SERVER_READY after ${i}0s"; break; fi
+            sleep 10
+          done
+          tail -20 server.log
+
+      - name: Prepare MCC config
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/mccrun
+          cat > /tmp/mccrun/MinecraftClient.ini <<'EOF'
+          [Main.General]
+          Login='Bot'
+          Server='127.0.0.1'
+          Port=25565
+
+          [Main.Advanced]
+          MinecraftVersion='auto'
+          EnableForge='no'
+
+          [Logging]
+          DebugMessages=true
+          ChatMessages=true
+          EOF
+          cat /tmp/mccrun/MinecraftClient.ini
+
+      - name: Run MCC against 26.3 server
+        run: |
+          set -euo pipefail
+          cd /tmp/mccrun
+          export MCC_FILE_INPUT=1
+          timeout 150 dotnet run --project "$GITHUB_WORKSPACE/MinecraftClient/MinecraftClient.csproj" -c Release --no-build -- /tmp/mccrun/MinecraftClient.ini < /dev/null > mcc.log 2>&1 || true
+          echo "=== MCC LOG (tail) ==="
+          tail -80 mcc.log
+          echo "=== assertions ==="
+          FAIL=0
+          grep -q "Server was successfully joined" mcc.log || { echo "FAIL: not joined"; FAIL=1; }
+          grep -qi "Exception\|Unhandled" mcc.log && { echo "WARN: exception text found"; grep -i "Exception" mcc.log | head -20; }
+          exit $FAIL
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: |
+            /tmp/mcserver/server.log
+            /tmp/mccrun/mcc.log
+          if-no-files-found: ignore
