@@ -1,0 +1,47 @@
+name: MC 26.3 VecDelta
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Setup JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Decompile and copy targets
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, urllib.request, pathlib
+          m = json.loads(urllib.request.urlopen('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json', timeout=60).read())
+          url = next(v['url'] for v in m['versions'] if v['id'] == '26.3')
+          meta = json.loads(urllib.request.urlopen(url, timeout=60).read())
+          d = pathlib.Path('/tmp/s'); d.mkdir(parents=True, exist_ok=True)
+          urllib.request.urlretrieve(meta['downloads']['server']['url'], d/'server.jar')
+          PY
+          mkdir -p /tmp/work && cd /tmp/work
+          unzip -q -o /tmp/s/server.jar 'META-INF/versions.list'
+          inner=$(awk '{print $NF}' META-INF/versions.list | head -1)
+          unzip -q -o /tmp/s/server.jar "META-INF/versions/${inner}"
+          curl -sSL -o /tmp/vf.jar "https://repo1.maven.org/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar"
+          java -jar /tmp/vf.jar "META-INF/versions/${inner}" /tmp/dec > /tmp/vf.log 2>&1 || { tail -30 /tmp/vf.log; exit 1; }
+          mkdir -p out
+          for n in VecDelta PositionPath ResolvableFloat ResolvableInt ResolvableNumber BlockStateProvider; do
+            f=$(find /tmp/dec -path "*/$n.java" | head -1 || true)
+            if [ -n "${f:-}" ]; then cp "$f" "out/$n.java"; echo "ok $n"; else echo "missing $n"; fi
+          done
+          ls -la out
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: mc-26.3-vecdelta
+          path: out/**
+          if-no-files-found: error
