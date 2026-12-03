@@ -1607,7 +1607,23 @@ namespace MinecraftClient.Protocol.Handlers
                             LastYaw = yaw;
                             LastPitch = pitch;
                             handler.UpdateLocation(location, yaw, pitch);
-                            SendPacket(PacketTypesOut.TeleportConfirm, DataTypes.GetVarInt(teleportId));
+
+                            if (protocolVersion >= MC_26_3_Version)
+                            {
+                                // 26.3 expanded accept_teleportation to echo the full position.
+                                var confirm = new List<byte>();
+                                confirm.AddRange(DataTypes.GetVarInt(teleportId));
+                                confirm.AddRange(dataTypes.GetDouble(location.X));
+                                confirm.AddRange(dataTypes.GetDouble(location.Y));
+                                confirm.AddRange(dataTypes.GetDouble(location.Z));
+                                confirm.AddRange(dataTypes.GetFloat(yaw));
+                                confirm.AddRange(dataTypes.GetFloat(pitch));
+                                SendPacket(PacketTypesOut.TeleportConfirm, confirm);
+                            }
+                            else
+                            {
+                                SendPacket(PacketTypesOut.TeleportConfirm, DataTypes.GetVarInt(teleportId));
+                            }
 
                             if (Config.Main.Advanced.TemporaryFixBadpacket)
                             {
