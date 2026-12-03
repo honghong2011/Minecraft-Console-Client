@@ -3709,8 +3709,19 @@ namespace MinecraftClient.Protocol.Handlers
                     if ((flags & 0x01) != 0)
                         dataTypes.ReadNextString(packetData); // background texture - read and discard
 
-                    dataTypes.ReadNextFloat(packetData); // x
-                    dataTypes.ReadNextFloat(packetData); // y
+                    // 26.3 moved the advancement x/y out of DisplayInfo into the
+                    // surrounding PositionedAdvancement record.
+                    if (protocolVersion < MC_26_3_Version)
+                    {
+                        dataTypes.ReadNextFloat(packetData); // x
+                        dataTypes.ReadNextFloat(packetData); // y
+                    }
+                }
+
+                if (protocolVersion >= MC_26_3_Version)
+                {
+                    dataTypes.ReadNextFloat(packetData); // positioned advancement x
+                    dataTypes.ReadNextFloat(packetData); // positioned advancement y
                 }
 
                 // Criteria and requirements differ by version
