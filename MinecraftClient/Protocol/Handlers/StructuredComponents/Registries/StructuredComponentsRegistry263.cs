@@ -9,6 +9,7 @@ using MinecraftClient.Protocol.Handlers.StructuredComponents.Components._1_21_9;
 using MinecraftClient.Protocol.Handlers.StructuredComponents.Components._1_21_11;
 using MinecraftClient.Protocol.Handlers.StructuredComponents.Components._26_1;
 using MinecraftClient.Protocol.Handlers.StructuredComponents.Components._26_2;
+using MinecraftClient.Protocol.Handlers.StructuredComponents.Components._26_3;
 using MinecraftClient.Protocol.Handlers.StructuredComponents.Core;
 
 namespace MinecraftClient.Protocol.Handlers.StructuredComponents.Registries;
@@ -58,11 +59,11 @@ public class StructuredComponentsRegistry263 : StructuredComponentRegistry
         RegisterComponent<BlocksAttacksComponent>(37, "minecraft:blocks_attacks");
         RegisterComponent<PiercingWeaponComponent>(38, "minecraft:piercing_weapon");
         RegisterComponent<KineticWeaponComponent>(39, "minecraft:kinetic_weapon");
-        RegisterComponent<VarIntComponent>(40, "minecraft:attack_animation");
-        RegisterComponent<VarIntComponent>(41, "minecraft:interact_animation");
+        RegisterComponent<SwingAnimationComponent263>(40, "minecraft:attack_animation");
+        RegisterComponent<SwingAnimationComponent263>(41, "minecraft:interact_animation");
         RegisterComponent<VarIntComponent>(42, "minecraft:additional_trade_cost");
-        RegisterComponent<VarIntComponent>(43, "minecraft:block_transformer");
-        RegisterComponent<VarIntComponent>(44, "minecraft:villager_food");
+        RegisterComponent<BlockTransformerComponent263>(43, "minecraft:block_transformer");
+        RegisterComponent<VillagerFoodComponent263>(44, "minecraft:villager_food");
         RegisterComponent<StoredEnchantmentsComponent1215>(45, "minecraft:stored_enchantments");
         RegisterComponent<VarIntComponent>(46, "minecraft:dye");
         RegisterComponent<DyeColorComponent1215>(47, "minecraft:dyed_color");
@@ -102,10 +103,10 @@ public class StructuredComponentsRegistry263 : StructuredComponentRegistry
         RegisterComponent<LockComponent>(81, "minecraft:lock");
         RegisterComponent<ContainerLootComponent>(82, "minecraft:container_loot");
         RegisterComponent<SoundEventHolderComponent>(83, "minecraft:break_sound");
-        RegisterComponent<VarIntComponent>(84, "minecraft:compostable");
-        RegisterComponent<VarIntComponent>(85, "minecraft:cooking_fuel");
-        RegisterComponent<VarIntComponent>(86, "minecraft:brewing_fuel");
-        RegisterComponent<VarIntComponent>(87, "minecraft:mob_visibility");
+        RegisterComponent<CompostableComponent263>(84, "minecraft:compostable");
+        RegisterComponent<CookingFuelComponent263>(85, "minecraft:cooking_fuel");
+        RegisterComponent<BrewingFuelComponent263>(86, "minecraft:brewing_fuel");
+        RegisterComponent<MobVisibilityComponent263>(87, "minecraft:mob_visibility");
         RegisterComponent<VarIntComponent>(88, "minecraft:villager/variant");
         RegisterComponent<VarIntComponent>(89, "minecraft:wolf/variant");
         RegisterComponent<VarIntComponent>(90, "minecraft:wolf/sound_variant");
@@ -135,10 +136,10 @@ public class StructuredComponentsRegistry263 : StructuredComponentRegistry
         RegisterComponent<VarIntComponent>(114, "minecraft:cat/collar");
         RegisterComponent<VarIntComponent>(115, "minecraft:sheep/color");
         RegisterComponent<VarIntComponent>(116, "minecraft:shulker/color");
-        RegisterComponent<VarIntComponent>(117, "minecraft:provides_pottery_pattern");
-        RegisterComponent<VarIntComponent>(118, "minecraft:sign_text_front");
-        RegisterComponent<VarIntComponent>(119, "minecraft:sign_text_back");
-        RegisterComponent<VarIntComponent>(120, "minecraft:waxed");
-        RegisterComponent<VarIntComponent>(121, "minecraft:cushion/color");
+        RegisterComponent<ProvidesPotteryPatternComponent263>(117, "minecraft:provides_pottery_pattern");
+        RegisterComponent<SignTextComponent263>(118, "minecraft:sign_text_front");
+        RegisterComponent<SignTextComponent263>(119, "minecraft:sign_text_back");
+        RegisterComponent<WaxedComponent263>(120, "minecraft:waxed");
+        RegisterComponent<CushionColorComponent263>(121, "minecraft:cushion/color");
     }
 }
