@@ -226,17 +226,17 @@ jobs:
           # 3. Inventory: give existing + 26.3 new items (including component-heavy items!)
           rcon('clear Bot')
           items_to_test = [
-              ('minecraft:diamond_sword', 'DiamondSword'),
-              ('minecraft:poplar_planks', 'PoplarPlanks'),
-              ('minecraft:red_wool_stairs', 'RedWoolStairs'),
-              ('minecraft:white_concrete_slab', 'WhiteConcreteSlab'),
-              ('minecraft:white_cushion', 'WhiteCushion'),
-              ('minecraft:straw_bed', 'StrawBed'),
-              ('minecraft:abandoned_camp_map', 'AbandonedCampMap'),
-              ('minecraft:coal', 'Coal'),
-              ('minecraft:bone_meal', 'BoneMeal'),
+              'minecraft:diamond_sword',
+              'minecraft:poplar_planks',
+              'minecraft:red_wool_stairs',
+              'minecraft:white_concrete_slab',
+              'minecraft:white_cushion',
+              'minecraft:straw_bed',
+              'minecraft:abandoned_camp_map',
+              'minecraft:coal',
+              'minecraft:bone_meal',
           ]
-          for item_id, _ in items_to_test:
+          for item_id in items_to_test:
               rcon(f'give Bot {item_id} 1')
           # Also give items exercising newly introduced 26.3 data components on the wire!
           component_gives = [
@@ -351,11 +351,11 @@ jobs:
               'Leather Cap',
               'Summoned new Cushion',
               'Summoned new Poplar Boat',
-              'Block type: RedWoolStairs',
-              'Block type: ShelfMushroom',
+              'Block type: Red Wool Stairs',
+              'Block type: Shelf Mushroom',
               'Mining of the block located at X:2.00 Y:-60.00 Z:0.00 ends.',
               'Type: Cushion',
-              'Type: PoplarBoat',
+              'Type: Poplar Boat',
               'Type: Wolf',
               'Type: Cat',
               'Type: Frog',
