@@ -273,29 +273,29 @@ public sealed class Protocol263Tests
 
         // Geyser / GeyserPlume (Int waterBlocks): 7, 10
         foreach (int geyserId in new[] { 7, 10 })
-            AssertConsumesExact([.. DataTypes.GetVarInt(geyserId), .. dt.GetInt(5)]);
+            AssertConsumesExact([.. DataTypes.GetVarInt(geyserId), .. DataTypes.GetInt(5)]);
 
         // GeyserBase / GeyserPoof (Int waterBlocks + Float burstImpulseBase): 8, 9
         foreach (int geyserBaseId in new[] { 8, 9 })
-            AssertConsumesExact([.. DataTypes.GetVarInt(geyserBaseId), .. dt.GetInt(5), .. dt.GetFloat(1.25f)]);
+            AssertConsumesExact([.. DataTypes.GetVarInt(geyserBaseId), .. DataTypes.GetInt(5), .. dt.GetFloat(1.25f)]);
 
         // PowerParticleOption / SculkCharge (Float): 15, 48
         foreach (int floatId in new[] { 15, 48 })
             AssertConsumesExact([.. DataTypes.GetVarInt(floatId), .. dt.GetFloat(0.75f)]);
 
         // Dust (Int RGB + Float scale): 21
-        AssertConsumesExact([.. DataTypes.GetVarInt(21), .. dt.GetInt(0xFF0000), .. dt.GetFloat(1.0f)]);
+        AssertConsumesExact([.. DataTypes.GetVarInt(21), .. DataTypes.GetInt(0xFF0000), .. dt.GetFloat(1.0f)]);
 
         // DustColorTransition (Int fromRGB + Int toRGB + Float scale): 22
-        AssertConsumesExact([.. DataTypes.GetVarInt(22), .. dt.GetInt(0x112233), .. dt.GetInt(0x445566), .. dt.GetFloat(1.5f)]);
+        AssertConsumesExact([.. DataTypes.GetVarInt(22), .. DataTypes.GetInt(0x112233), .. DataTypes.GetInt(0x445566), .. dt.GetFloat(1.5f)]);
 
         // SpellParticleOption (Int color + Float power): 23, 56
         foreach (int spellId in new[] { 23, 56 })
-            AssertConsumesExact([.. DataTypes.GetVarInt(spellId), .. dt.GetInt(0x00FF00), .. dt.GetFloat(0.5f)]);
+            AssertConsumesExact([.. DataTypes.GetVarInt(spellId), .. DataTypes.GetInt(0x00FF00), .. dt.GetFloat(0.5f)]);
 
         // ColorParticleOption (Int ARGB): 28, 46, 52
         foreach (int colorId in new[] { 28, 46, 52 })
-            AssertConsumesExact([.. DataTypes.GetVarInt(colorId), .. dt.GetInt(unchecked((int)0xFF123456))]);
+            AssertConsumesExact([.. DataTypes.GetVarInt(colorId), .. DataTypes.GetInt(unchecked((int)0xFF123456))]);
 
         // ItemParticleOption (ItemStackTemplate: VarInt itemId + VarInt count + 0 added + 0 removed): 57
         AssertConsumesExact([
@@ -327,7 +327,7 @@ public sealed class Protocol263Tests
         AssertConsumesExact([
             .. DataTypes.GetVarInt(59),
             .. dt.GetDouble(1.0), .. dt.GetDouble(2.0), .. dt.GetDouble(3.0),
-            .. dt.GetInt(0xAABBCC),
+            .. DataTypes.GetInt(0xAABBCC),
             .. DataTypes.GetVarInt(40)
         ]);
 
