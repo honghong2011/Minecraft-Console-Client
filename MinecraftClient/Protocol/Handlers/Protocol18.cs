@@ -3674,7 +3674,25 @@ namespace MinecraftClient.Protocol.Handlers
                     break;
 
                 case PacketTypesIn.Advancements:
-                    HandleAdvancements(packetData);
+                    // Snapshot the raw payload so a parse mismatch can be reported with evidence.
+                    byte[] advancementSnapshot = Settings.Config.Logging.DebugMessages
+                        ? packetData.ToArray()
+                        : [];
+                    try
+                    {
+                        HandleAdvancements(packetData);
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or IndexOutOfRangeException
+                                               or ArgumentOutOfRangeException or System.IO.InvalidDataException)
+                    {
+                        // Advancement payload layouts change frequently between versions.
+                        // A parse mismatch must never tear down an otherwise healthy session.
+                        log.Warn(string.Format(Translations.extra_advancements_skipped, ex.GetType().Name, ex.Message));
+                        if (advancementSnapshot.Length > 0)
+                            log.Warn(string.Format(Translations.extra_advancements_skipped_dump,
+                                advancementSnapshot.Length, Convert.ToHexString(advancementSnapshot)));
+                    }
+
                     break;
 
                 case PacketTypesIn.SelectAdvancementTab:

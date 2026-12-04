@@ -5648,6 +5648,24 @@ namespace MinecraftClient {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Skipped unparsable Advancements packet ({0}: {1})..
+        /// </summary>
+        internal static string extra_advancements_skipped {
+            get {
+                return ResourceManager.GetString("extra.advancements_skipped", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Advancements packet dump ({0} bytes): {1}.
+        /// </summary>
+        internal static string extra_advancements_skipped_dump {
+            get {
+                return ResourceManager.GetString("extra.advancements_skipped_dump", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Inventories are currently not handled for that MC version..
         /// </summary>
         internal static string extra_inventory_disabled {

@@ -281,6 +281,12 @@ jobs:
           mcc_cmd('entity PoplarBoat use', 1.5)
           mcc_cmd('entity Wolf attack', 1.5)
 
+          # 5a. Trigger a real 26.3 Advancements packet with DisplayInfo (the TNT explosion below
+          # also grants an advancement toast, but force one explicitly for deterministic coverage).
+          rcon('advancement grant Bot only minecraft:story/mine_stone')
+          time.sleep(2)
+          mcc_cmd('achievement', 2.0)
+
           # 5b. 26.3 Particles (ID 44/45 poplar leaves + dust) via AreaEffectCloud metadata & live TNT Explosion (playSound)
           rcon('summon minecraft:area_effect_cloud 5 -60 2 {Duration:80,Radius:1.0f,custom_particle:{type:"minecraft:orange_poplar_leaves"}}')
           rcon('summon minecraft:area_effect_cloud 5 -60 -2 {Duration:80,Radius:1.0f,custom_particle:{type:"minecraft:yellow_poplar_leaves"}}')
@@ -380,6 +386,8 @@ jobs:
               'DecoderException',
               'KeyNotFoundException',
               'Disconnected by Server',
+              # A skipped Advancements packet means the 26.3 advancement wire layout is wrong.
+              # The session survives it, but it must still fail this gate.
               'Skipped unparsable',
           ]
           for s in must_not_have_mcc:
