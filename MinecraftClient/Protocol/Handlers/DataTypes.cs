@@ -1203,6 +1203,12 @@ namespace MinecraftClient.Protocol.Handlers
             if (protocolversion < Protocol18Handler.MC_1_13_Version)
                 return;
 
+            if (protocolversion >= Protocol18Handler.MC_26_3_Version)
+            {
+                ReadParticleData263(cache, itemPalette);
+                return;
+            }
+
             var particleId = ReadNextVarInt(cache);
 
             // Documentation:
@@ -1397,6 +1403,83 @@ namespace MinecraftClient.Protocol.Handlers
                     // 1.20.6+
                     if (protocolversion >= Protocol18Handler.MC_1_20_6_Version)
                         ReadNextVarInt(cache); // minecraft:dust_pillar (BlockState)
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Consume particle type ID and any typed payload for Minecraft 26.3 (protocol 777).
+        /// Matches all 22 non-SimpleParticleType entries in 26.3 ParticleTypes.
+        /// </summary>
+        private void ReadParticleData263(Queue<byte> cache, ItemPalette itemPalette)
+        {
+            var particleId = ReadNextVarInt(cache);
+            switch (particleId)
+            {
+                case 1:   // minecraft:block (BlockParticleOption)
+                case 2:   // minecraft:block_marker (BlockParticleOption)
+                case 36:  // minecraft:falling_dust (BlockParticleOption)
+                case 121: // minecraft:dust_pillar (BlockParticleOption)
+                case 125: // minecraft:block_crumble (BlockParticleOption)
+                    ReadNextVarInt(cache);
+                    break;
+                case 7:   // minecraft:geyser (GeyserParticleOptions)
+                case 10:  // minecraft:geyser_plume (GeyserParticleOptions)
+                    ReadNextInt(cache); // waterBlocks
+                    break;
+                case 8:   // minecraft:geyser_base (GeyserBaseParticleOptions)
+                case 9:   // minecraft:geyser_poof (GeyserBaseParticleOptions)
+                    ReadNextInt(cache);   // waterBlocks
+                    ReadNextFloat(cache); // burstImpulseBase
+                    break;
+                case 15:  // minecraft:dragon_breath (PowerParticleOption)
+                case 48:  // minecraft:sculk_charge (SculkChargeParticleOptions)
+                    ReadNextFloat(cache);
+                    break;
+                case 21:  // minecraft:dust (DustParticleOptions)
+                    ReadNextInt(cache);   // RGB color
+                    ReadNextFloat(cache); // scale
+                    break;
+                case 22:  // minecraft:dust_color_transition (DustColorTransitionOptions)
+                    ReadNextInt(cache);   // from RGB color
+                    ReadNextInt(cache);   // to RGB color
+                    ReadNextFloat(cache); // scale
+                    break;
+                case 23:  // minecraft:effect (SpellParticleOption)
+                case 56:  // minecraft:instant_effect (SpellParticleOption)
+                    ReadNextInt(cache);   // RGB color
+                    ReadNextFloat(cache); // power
+                    break;
+                case 28:  // minecraft:entity_effect (ColorParticleOption)
+                case 46:  // minecraft:tinted_leaves (ColorParticleOption)
+                case 52:  // minecraft:flash (ColorParticleOption)
+                    ReadNextInt(cache); // ARGB color
+                    break;
+                case 57:  // minecraft:item (ItemParticleOption -> ItemStackTemplate)
+                    ReadNextItemStackTemplate(cache, itemPalette);
+                    break;
+                case 58:  // minecraft:vibration (VibrationParticleOption)
+                    var sourceType = ReadNextVarInt(cache);
+                    if (sourceType == 0)
+                    {
+                        ReadNextLocation(cache); // minecraft:block
+                    }
+                    else if (sourceType == 1)
+                    {
+                        ReadNextVarInt(cache); // entity ID
+                        ReadNextFloat(cache);  // yOffset
+                    }
+                    ReadNextVarInt(cache); // arrivalInTicks
+                    break;
+                case 59:  // minecraft:trail (TrailParticleOption)
+                    ReadNextDouble(cache); // target X
+                    ReadNextDouble(cache); // target Y
+                    ReadNextDouble(cache); // target Z
+                    ReadNextInt(cache);    // RGB color
+                    ReadNextVarInt(cache); // duration
+                    break;
+                case 115: // minecraft:shriek (ShriekParticleOption)
+                    ReadNextVarInt(cache); // delay
                     break;
             }
         }

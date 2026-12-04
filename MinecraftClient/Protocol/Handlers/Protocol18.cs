@@ -1608,15 +1608,11 @@ namespace MinecraftClient.Protocol.Handlers
                                 ? dataTypes.ReadNextVarInt(packetData) : -1;
                         }
 
-                        if (handler.GetTerrainEnabled() || handler.GetEntityHandlingEnabled())
+                        if (protocolVersion >= MC_1_8_Version &&
+                            (handler.GetTerrainEnabled() || handler.GetEntityHandlingEnabled() || protocolVersion >= MC_26_3_Version))
                         {
-                            if (protocolVersion >= MC_1_8_Version)
-                            {
-                                var currentLocation = handler.GetCurrentLocation();
-                                location.X = (locMask & 1 << 0) != 0 ? currentLocation.X + location.X : location.X;
-                                location.Y = (locMask & 1 << 1) != 0 ? currentLocation.Y + location.Y : location.Y;
-                                location.Z = (locMask & 1 << 2) != 0 ? currentLocation.Z + location.Z : location.Z;
-                            }
+                            (location, yaw, pitch) = ResolveTeleportCoordinates(
+                                location, yaw, pitch, locMask, handler.GetCurrentLocation(), LastYaw, LastPitch);
                         }
 
                         if (teleportId >= 0)
@@ -2720,8 +2716,20 @@ namespace MinecraftClient.Protocol.Handlers
                     break;
                 case PacketTypesIn.PostEffects:
                 case PacketTypesIn.AddTransientBlock:
-                case PacketTypesIn.SwingAnimation:
                     // 26.3 additions that carry no state MCC tracks.
+                    break;
+
+                case PacketTypesIn.SwingAnimation:
+                    if (handler.GetEntityHandlingEnabled())
+                    {
+                        // 26.3 ClientboundSwingAnimationPacket: entityId, InteractionHand (0=MAIN_HAND, 1=OFF_HAND),
+                        // SwingAnimation (VarInt type, VarInt duration).
+                        var swingEntityId = dataTypes.ReadNextVarInt(packetData);
+                        var swingHand = dataTypes.ReadNextVarInt(packetData);
+                        dataTypes.ReadNextVarInt(packetData); // SwingAnimationType
+                        dataTypes.ReadNextVarInt(packetData); // Duration
+                        handler.OnEntityAnimation(swingEntityId, swingHand == 0 ? (byte)0 : (byte)3);
+                    }
                     break;
 
                 case PacketTypesIn.EntityPosition:
@@ -3459,6 +3467,8 @@ namespace MinecraftClient.Protocol.Handlers
                     {
                         var playerId = dataTypes.ReadNextVarInt(packetData);
                         var animation = dataTypes.ReadNextByte(packetData);
+                        if (protocolVersion >= MC_26_3_Version)
+                            animation = MapEntityAnimationId263(animation);
                         handler.OnEntityAnimation(playerId, animation);
                     }
 
@@ -5773,11 +5783,11 @@ namespace MinecraftClient.Protocol.Handlers
                     lastSentHorizontalCollision = horizontalCollision;
 
                     SendPacket(packetType, payload);
-                    if (protocolVersion >= MC_26_3_Version)
+                    if (protocolVersion >= MC_26_3_Version && positionChanged)
                     {
                         // 26.3 enforces receivedPositionThisTick in ServerGamePacketListenerImpl.handleMovePlayer
-                        // and kicks with "Invalid move player packet received" if a second position packet arrives
-                        // before ServerboundClientTickEndPacket resets the flag.
+                        // when packet.hasPosition() is true and kicks with "Invalid move player packet received"
+                        // if a second position packet arrives before ServerboundClientTickEndPacket resets it.
                         SendPacket(PacketTypesOut.ClientTickEnd, Array.Empty<byte>());
                     }
                     return true;
@@ -6593,6 +6603,32 @@ namespace MinecraftClient.Protocol.Handlers
                 return false;
             }
         }
+
+        /// <summary>
+        /// Resolve relative teleport coordinates and rotation bits (X=0x01, Y=0x02, Z=0x04, Y_ROT=0x08, X_ROT=0x10).
+        /// </summary>
+        internal static (Location Location, float Yaw, float Pitch) ResolveTeleportCoordinates(
+            Location location, float yaw, float pitch, int locMask, Location currentLocation, float currentYaw, float currentPitch)
+        {
+            double x = (locMask & (1 << 0)) != 0 ? currentLocation.X + location.X : location.X;
+            double y = (locMask & (1 << 1)) != 0 ? currentLocation.Y + location.Y : location.Y;
+            double z = (locMask & (1 << 2)) != 0 ? currentLocation.Z + location.Z : location.Z;
+            float resolvedYaw = (locMask & (1 << 3)) != 0 ? currentYaw + yaw : yaw;
+            float resolvedPitch = (locMask & (1 << 4)) != 0 ? currentPitch + pitch : pitch;
+            return (new Location(x, y, z), resolvedYaw, resolvedPitch);
+        }
+
+        /// <summary>
+        /// Map 26.3 ClientboundAnimatePacket action IDs (0=WAKE_UP, 1=CRITICAL_HIT, 2=MAGIC_CRITICAL_HIT)
+        /// back to MCC's canonical legacy animation IDs (2=WAKE_UP, 4=CRITICAL_HIT, 5=MAGIC_CRITICAL_HIT).
+        /// </summary>
+        internal static byte MapEntityAnimationId263(byte wireAnimation) => wireAnimation switch
+        {
+            0 => 2,
+            1 => 4,
+            2 => 5,
+            _ => wireAnimation
+        };
 
         /// <summary>
         /// Read a 26.3 VecDelta and return the summed short-encoded axis deltas.

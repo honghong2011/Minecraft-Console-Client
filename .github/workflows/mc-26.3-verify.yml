@@ -238,8 +238,19 @@ jobs:
           ]
           for item_id, _ in items_to_test:
               rcon(f'give Bot {item_id} 1')
-          # Also give an item with new 26.3 sign_text_front component!
-          rcon('give Bot minecraft:oak_sign[minecraft:sign_text_front={messages:["Hello","26.3","",""]}] 1')
+          # Also give items exercising newly introduced 26.3 data components on the wire!
+          component_gives = [
+              'give Bot minecraft:oak_sign[minecraft:sign_text_front={messages:["Hello","26.3","",""]},minecraft:sign_text_back={messages:["Back","Line","",""],color:"red",has_glowing_text:true},minecraft:waxed={}] 1',
+              'give Bot minecraft:apple[minecraft:villager_food={nutrition:4},minecraft:compostable={layers:2}] 1',
+              'give Bot minecraft:stick[minecraft:cooking_fuel={burn_time:400,speed_multiplier:1.5f},minecraft:brewing_fuel={uses:10,speed_multiplier:1.25f}] 1',
+              'give Bot minecraft:white_cushion[minecraft:cushion/color="blue"] 1',
+              'give Bot minecraft:iron_sword[minecraft:attack_animation={type:"stab",duration:8},minecraft:interact_animation={type:"whack",duration:6}] 1',
+              'give Bot minecraft:leather_helmet[minecraft:mob_visibility={targeting_entity_types:["minecraft:zombie"],visibility:0.5f}] 1',
+          ]
+          for cg in component_gives:
+              out = rcon(cg)
+              if 'Gave 1' not in out:
+                  raise RuntimeError(f'Component give failed: {cg} => {out}')
           time.sleep(2)
           mcc_cmd('inventory player list', 2.5)
 
@@ -270,6 +281,13 @@ jobs:
           mcc_cmd('entity PoplarBoat use', 1.5)
           mcc_cmd('entity Wolf attack', 1.5)
 
+          # 5b. 26.3 Particles (ID 44/45 poplar leaves + dust) via AreaEffectCloud metadata & live TNT Explosion (playSound)
+          rcon('summon minecraft:area_effect_cloud 5 -60 2 {Duration:80,Radius:1.0f,custom_particle:{type:"minecraft:orange_poplar_leaves"}}')
+          rcon('summon minecraft:area_effect_cloud 5 -60 -2 {Duration:80,Radius:1.0f,custom_particle:{type:"minecraft:yellow_poplar_leaves"}}')
+          rcon('summon minecraft:area_effect_cloud 5 -60 0 {Duration:80,Radius:1.0f,custom_particle:{type:"minecraft:dust",color:16711680,scale:1.0f}}')
+          rcon('summon minecraft:tnt 8 -60 0 {fuse:10}')
+          time.sleep(2.5)
+
           # 6. Teams
           rcon('team add t263')
           rcon('team modify t263 color red')
@@ -286,6 +304,7 @@ jobs:
           rcon('tp Bot 0 -60 0')
           time.sleep(2)
           mcc_cmd('move 1 -60 0', 3.0)
+          mcc_cmd('debug state', 1.5)
 
           # 9. Respawn with non-empty previousGameType (CommonPlayerSpawnInfo)
           rcon('gamemode creative Bot')
@@ -321,13 +340,17 @@ jobs:
               'Server was successfully joined',
               'Features  Terrain Inventory Entity',
               'Diamond Sword',
-              'PoplarPlanks',
-              'RedWoolStairs',
-              'WhiteConcreteSlab',
-              'WhiteCushion',
-              'StrawBed',
-              'AbandonedCampMap',
+              'Poplar Planks',
+              'Red Wool Stairs',
+              'White Concrete Slab',
+              'White Cushion',
+              'Straw Bed',
+              'Abandoned Camp Map',
               'Oak Sign',
+              'Iron Sword',
+              'Leather Cap',
+              'Summoned new Cushion',
+              'Summoned new Poplar Boat',
               'Block type: RedWoolStairs',
               'Block type: ShelfMushroom',
               'Mining of the block located at X:2.00 Y:-60.00 Z:0.00 ends.',
@@ -382,4 +405,235 @@ jobs:
           path: |
             /tmp/mcserver/server.log
             /tmp/mccrun/mcc.log
+          if-no-files-found: ignore
+
+  e2e-26-2-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: build-and-test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build MCC
+        run: dotnet build MinecraftClient.sln -c Release
+
+      - name: Start Minecraft 26.2 server
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, urllib.request, pathlib
+          m = json.loads(urllib.request.urlopen('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json', timeout=60).read())
+          url = next(v['url'] for v in m['versions'] if v['id'] == '26.2')
+          meta = json.loads(urllib.request.urlopen(url, timeout=60).read())
+          d = pathlib.Path('/tmp/mcserver262'); d.mkdir(parents=True, exist_ok=True)
+          urllib.request.urlretrieve(meta['downloads']['server']['url'], d/'server.jar')
+          (d/'eula.txt').write_text('eula=true\n')
+          (d/'server.properties').write_text('''white-list=false
+          online-mode=false
+          enforce-secure-profile=false
+          allow-flight=true
+          op-permission-level=4
+          difficulty=peaceful
+          enable-rcon=true
+          rcon.port=25576
+          rcon.password=test123
+          server-port=25566
+          level-type=minecraft\:flat
+          spawn-protection=0
+          max-tick-time=-1
+          view-distance=6
+          simulation-distance=6
+          ''')
+          print('prepared 26.2 server')
+          PY
+          cd /tmp/mcserver262
+          nohup java -Xmx2G -jar server.jar nogui > server.log 2>&1 &
+          for i in $(seq 1 60); do
+            if grep -q 'Done (' server.log 2>/dev/null; then echo "SERVER_262_READY after ${i}x5s"; break; fi
+            sleep 5
+          done
+          tail -20 server.log
+
+      - name: Run 26.2 regression E2E
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/mccrun262
+          cat > /tmp/mccrun262/MinecraftClient.ini <<'EOF'
+          [Main.General.Account]
+          Login = "Bot262"
+          Password = "-"
+
+          [Main.General.Server]
+          Host = "127.0.0.1"
+          Port = 25566
+
+          [Main.General]
+          Method = "mcc"
+
+          [Main.Advanced]
+          MinecraftVersion = "auto"
+          EnableForge = "no"
+          TerrainAndMovements = true
+          InventoryHandling = true
+          EntityHandling = true
+
+          [Logging]
+          DebugMessages = true
+          ChatMessages = true
+          EOF
+          touch /tmp/mccrun262/mcc_input.txt
+
+          cd /tmp/mccrun262
+          export MCC_FILE_INPUT=1
+          export MCC_INPUT_FILE=/tmp/mccrun262/mcc_input.txt
+
+          dotnet run --project "$GITHUB_WORKSPACE/MinecraftClient/MinecraftClient.csproj" -c Release --no-build -- /tmp/mccrun262/MinecraftClient.ini BasicIO-NoColor < /dev/null > /tmp/mccrun262/mcc.log 2>&1 &
+          MCC_PID=$!
+
+          python3 - <<'PY'
+          import pathlib, socket, struct, sys, time
+
+          LOG = pathlib.Path('/tmp/mccrun262/mcc.log')
+          INP = pathlib.Path('/tmp/mccrun262/mcc_input.txt')
+
+          def rcon(cmd, retries=5):
+              last_err = None
+              for _ in range(retries):
+                  try:
+                      s = socket.socket()
+                      s.settimeout(8)
+                      s.connect(('127.0.0.1', 25576))
+                      def send(rid, ptype, body):
+                          b = body.encode()
+                          s.sendall(struct.pack('<iii', 10 + len(b), rid, ptype) + b + b'\x00\x00')
+                      def recv():
+                          hdr = b''
+                          while len(hdr) < 4:
+                              chunk = s.recv(4 - len(hdr))
+                              if not chunk: raise EOFError('rcon closed')
+                              hdr += chunk
+                          ln = struct.unpack('<i', hdr)[0]
+                          data = b''
+                          while len(data) < ln:
+                              chunk = s.recv(ln - len(data))
+                              if not chunk: raise EOFError('rcon body closed')
+                              data += chunk
+                          return data
+                      send(1, 3, 'test123')
+                      auth = recv()
+                      if struct.unpack('<i', auth[:4])[0] == -1:
+                          raise RuntimeError('RCON auth failed')
+                      send(2, 2, cmd)
+                      resp = recv()
+                      s.close()
+                      out = resp[8:-2].decode(errors='replace').strip()
+                      print(f'[RCON 26.2] {cmd} => {out}')
+                      return out
+                  except Exception as e:
+                      last_err = e
+                      time.sleep(2)
+              raise RuntimeError(f'RCON failed for {cmd}: {last_err}')
+
+          def mcc_cmd(line, wait=1.5):
+              print(f'[MCC_CMD 26.2] {line}')
+              with INP.open('a', encoding='utf-8') as f:
+                  f.write(line + '\n')
+              time.sleep(wait)
+
+          def read_log():
+              return LOG.read_text(encoding='utf-8', errors='replace') if LOG.exists() else ''
+
+          joined = False
+          for _ in range(60):
+              if 'Server was successfully joined' in read_log():
+                  joined = True
+                  break
+              time.sleep(1)
+          if not joined:
+              print('FAIL: MCC did not join 26.2 within 60s')
+              print(read_log()[-3000:])
+              sys.exit(1)
+          time.sleep(2)
+
+          rcon('op Bot262')
+          rcon('tp Bot262 0 -60 0')
+          time.sleep(2)
+          mcc_cmd('debug state', 1.5)
+          rcon('clear Bot262')
+          rcon('give Bot262 minecraft:diamond_sword 1')
+          rcon('give Bot262 minecraft:stone 4')
+          time.sleep(1.5)
+          mcc_cmd('inventory player list', 2.0)
+          rcon('setblock 2 -60 0 minecraft:oak_planks')
+          time.sleep(1.5)
+          mcc_cmd('dig 2 -60 0', 2.0)
+          rcon('summon minecraft:wolf 3 -60 2')
+          time.sleep(1.5)
+          mcc_cmd('entity', 2.0)
+          mcc_cmd('hello from mcc 26.2 regression', 1.5)
+          mcc_cmd('move 1 -60 0', 2.5)
+          rcon('kill Bot262')
+          time.sleep(2)
+          mcc_cmd('respawn', 2.0)
+          mcc_cmd('exit', 1.5)
+          PY
+
+          kill $MCC_PID 2>/dev/null || true
+          wait $MCC_PID 2>/dev/null || true
+
+          echo "=== MCC 26.2 LOG ==="
+          cat /tmp/mccrun262/mcc.log
+          echo "=== SERVER 26.2 LOG TAIL ==="
+          tail -60 /tmp/mcserver262/server.log || true
+
+          python3 - <<'PY'
+          import pathlib, sys
+          mcc = pathlib.Path('/tmp/mccrun262/mcc.log').read_text(encoding='utf-8', errors='replace')
+          srv = pathlib.Path('/tmp/mcserver262/server.log').read_text(encoding='utf-8', errors='replace')
+          fails = []
+          for s in ['26.2 (protocol v776)', 'Version is supported', 'Server was successfully joined', 'Features  Terrain Inventory Entity', 'Diamond Sword', 'Type: Wolf', 'Walking from', 'You have respawned.']:
+              if s not in mcc:
+                  fails.append(f'Missing in 26.2 mcc.log: {s}')
+          if 'hello from mcc 26.2 regression' not in srv:
+              fails.append('Missing chat in 26.2 server.log')
+          for s in ['Unhandled exception', 'Failed to process incoming packet', 'DecoderException', 'KeyNotFoundException', 'Disconnected by Server', 'Skipped unparsable']:
+              if s in mcc:
+                  fails.append(f'Forbidden error in 26.2 mcc.log: {s}')
+          if 'Failed to decode packet' in srv:
+              fails.append('26.2 server reported Failed to decode packet!')
+          if fails:
+              print('26.2 REGRESSION FAILED:')
+              for f in fails:
+                  print('  -', f)
+              sys.exit(1)
+          print('ALL 26.2 REGRESSION ASSERTIONS PASSED!')
+          PY
+
+      - name: Upload 26.2 regression logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-26-2-logs
+          path: |
+            /tmp/mcserver262/server.log
+            /tmp/mccrun262/mcc.log
           if-no-files-found: ignore

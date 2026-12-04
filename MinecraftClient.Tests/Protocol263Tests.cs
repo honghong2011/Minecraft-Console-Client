@@ -13,6 +13,7 @@ using MinecraftClient.Protocol.Handlers.PacketPalettes;
 using MinecraftClient.Protocol.Handlers.StructuredComponents;
 using MinecraftClient.Protocol.Handlers.StructuredComponents.Components._26_3;
 using MinecraftClient.Protocol.Handlers.StructuredComponents.Registries.Subcomponents;
+using MinecraftClient.Protocol.Message;
 
 namespace MinecraftClient.Tests;
 
@@ -158,11 +159,221 @@ public sealed class Protocol263Tests
         Assert.Equal([1, 5, 42], parsedMvIds.TargetingEntityTypes);
         Assert.Equal(0.25f, parsedMvIds.Visibility);
 
+        // BlockTransformer
+        var bt = new BlockTransformerComponent263(dt, itemPalette, subReg) { TransformerId = 7 };
+        var parsedBt = new BlockTransformerComponent263(dt, itemPalette, subReg);
+        parsedBt.Parse(bt.Serialize());
+        Assert.Equal(7, parsedBt.TransformerId);
+
+        // BrewingFuel (Reference + Constant)
+        var bf = new BrewingFuelComponent263(dt, itemPalette, subReg)
+        {
+            IsUsesConstant = false,
+            UsesProviderKey = "minecraft:blaze_uses",
+            IsSpeedConstant = true,
+            SpeedMultiplier = 1.5f
+        };
+        var parsedBf = new BrewingFuelComponent263(dt, itemPalette, subReg);
+        parsedBf.Parse(bf.Serialize());
+        Assert.False(parsedBf.IsUsesConstant);
+        Assert.Equal("minecraft:blaze_uses", parsedBf.UsesProviderKey);
+        Assert.True(parsedBf.IsSpeedConstant);
+        Assert.Equal(1.5f, parsedBf.SpeedMultiplier);
+
+        // CushionColor
+        var cc = new CushionColorComponent263(dt, itemPalette, subReg) { ColorId = 14 };
+        var parsedCc = new CushionColorComponent263(dt, itemPalette, subReg);
+        parsedCc.Parse(cc.Serialize());
+        Assert.Equal(14, parsedCc.ColorId);
+
+        // ProvidesPotteryPattern
+        var pp = new ProvidesPotteryPatternComponent263(dt, itemPalette, subReg) { PatternId = 12 };
+        var parsedPp = new ProvidesPotteryPatternComponent263(dt, itemPalette, subReg);
+        parsedPp.Parse(pp.Serialize());
+        Assert.Equal(12, parsedPp.PatternId);
+
+        // SwingAnimation
+        var sa = new SwingAnimationComponent263(dt, itemPalette, subReg) { AnimationType = 2, Duration = 8 };
+        var parsedSa = new SwingAnimationComponent263(dt, itemPalette, subReg);
+        parsedSa.Parse(sa.Serialize());
+        Assert.Equal(2, parsedSa.AnimationType);
+        Assert.Equal(8, parsedSa.Duration);
+
+        // VillagerFood
+        var vf = new VillagerFoodComponent263(dt, itemPalette, subReg) { Nutrition = 4 };
+        var parsedVf = new VillagerFoodComponent263(dt, itemPalette, subReg);
+        parsedVf.Parse(vf.Serialize());
+        Assert.Equal(4, parsedVf.Nutrition);
+
+        // Waxed (Unit component: 0 wire bytes)
+        var wx = new WaxedComponent263(dt, itemPalette, subReg);
+        var wxBytes = wx.Serialize();
+        Assert.Empty(wxBytes);
+        var parsedWx = new WaxedComponent263(dt, itemPalette, subReg);
+        parsedWx.Parse(wxBytes);
+        Assert.True(parsedWx.Present);
+
+        // SignText (without filtered messages and with filtered messages)
+        var stPlain = new SignTextComponent263(dt, itemPalette, subReg)
+        {
+            MessagesNbt = ["Hello", "26.3", "", ""],
+            FilteredMessagesNbt = null,
+            ColorId = 15,
+            HasGlowingText = true
+        };
+        var parsedStPlain = new SignTextComponent263(dt, itemPalette, subReg);
+        parsedStPlain.Parse(stPlain.Serialize());
+        Assert.Equal(["Hello", "26.3", "", ""], parsedStPlain.Messages);
+        Assert.Null(parsedStPlain.FilteredMessages);
+        Assert.Equal(15, parsedStPlain.ColorId);
+        Assert.True(parsedStPlain.HasGlowingText);
+
+        var stFiltered = new SignTextComponent263(dt, itemPalette, subReg)
+        {
+            MessagesNbt = ["Line1", "Line2", "Line3", "Line4"],
+            FilteredMessagesNbt = ["Filt1", "Filt2", "Filt3", "Filt4"],
+            ColorId = 4,
+            HasGlowingText = false
+        };
+        var parsedStFiltered = new SignTextComponent263(dt, itemPalette, subReg);
+        parsedStFiltered.Parse(stFiltered.Serialize());
+        Assert.Equal(["Line1", "Line2", "Line3", "Line4"], parsedStFiltered.Messages);
+        Assert.Equal(["Filt1", "Filt2", "Filt3", "Filt4"], parsedStFiltered.FilteredMessages);
+        Assert.Equal(4, parsedStFiltered.ColorId);
+        Assert.False(parsedStFiltered.HasGlowingText);
+
         // Registry wiring check (all 122 IDs resolve cleanly)
         var handler = new StructuredComponentsHandler(Protocol18Handler.MC_26_3_Version, dt, itemPalette);
         Assert.Equal("minecraft:attack_animation", handler.GetComponentName(40));
         Assert.Equal("minecraft:compostable", handler.GetComponentName(84));
         Assert.Equal("minecraft:cushion/color", handler.GetComponentName(121));
+    }
+
+    [Fact]
+    public void ReadParticleData263ConsumesExactWireBytes()
+    {
+        var dt = new DataTypes(Protocol18Handler.MC_26_3_Version);
+        var items = new ItemPalette263();
+
+        void AssertConsumesExact(List<byte> payload)
+        {
+            var q = new Queue<byte>(payload);
+            dt.ReadParticleData(q, items);
+            Assert.Empty(q);
+        }
+
+        // New 26.3 poplar leaf particles (IDs 43, 44, 45) are SimpleParticleType (0 extra bytes).
+        // Previously IDs 44 and 45 collided with legacy item and vibration codecs.
+        foreach (int leafId in new[] { 43, 44, 45 })
+            AssertConsumesExact([.. DataTypes.GetVarInt(leafId)]);
+
+        // BlockParticleOption (VarInt blockStateId): 1, 2, 36, 121, 125
+        foreach (int blockParticleId in new[] { 1, 2, 36, 121, 125 })
+            AssertConsumesExact([.. DataTypes.GetVarInt(blockParticleId), .. DataTypes.GetVarInt(42)]);
+
+        // Geyser / GeyserPlume (Int waterBlocks): 7, 10
+        foreach (int geyserId in new[] { 7, 10 })
+            AssertConsumesExact([.. DataTypes.GetVarInt(geyserId), .. dt.GetInt(5)]);
+
+        // GeyserBase / GeyserPoof (Int waterBlocks + Float burstImpulseBase): 8, 9
+        foreach (int geyserBaseId in new[] { 8, 9 })
+            AssertConsumesExact([.. DataTypes.GetVarInt(geyserBaseId), .. dt.GetInt(5), .. dt.GetFloat(1.25f)]);
+
+        // PowerParticleOption / SculkCharge (Float): 15, 48
+        foreach (int floatId in new[] { 15, 48 })
+            AssertConsumesExact([.. DataTypes.GetVarInt(floatId), .. dt.GetFloat(0.75f)]);
+
+        // Dust (Int RGB + Float scale): 21
+        AssertConsumesExact([.. DataTypes.GetVarInt(21), .. dt.GetInt(0xFF0000), .. dt.GetFloat(1.0f)]);
+
+        // DustColorTransition (Int fromRGB + Int toRGB + Float scale): 22
+        AssertConsumesExact([.. DataTypes.GetVarInt(22), .. dt.GetInt(0x112233), .. dt.GetInt(0x445566), .. dt.GetFloat(1.5f)]);
+
+        // SpellParticleOption (Int color + Float power): 23, 56
+        foreach (int spellId in new[] { 23, 56 })
+            AssertConsumesExact([.. DataTypes.GetVarInt(spellId), .. dt.GetInt(0x00FF00), .. dt.GetFloat(0.5f)]);
+
+        // ColorParticleOption (Int ARGB): 28, 46, 52
+        foreach (int colorId in new[] { 28, 46, 52 })
+            AssertConsumesExact([.. DataTypes.GetVarInt(colorId), .. dt.GetInt(unchecked((int)0xFF123456))]);
+
+        // ItemParticleOption (ItemStackTemplate: VarInt itemId + VarInt count + 0 added + 0 removed): 57
+        AssertConsumesExact([
+            .. DataTypes.GetVarInt(57),
+            .. DataTypes.GetVarInt(items.ToId(ItemType.DiamondSword)),
+            .. DataTypes.GetVarInt(1),
+            .. DataTypes.GetVarInt(0),
+            .. DataTypes.GetVarInt(0)
+        ]);
+
+        // VibrationParticleOption (block source=0 + BlockPos + VarInt arrivalTicks): 58
+        AssertConsumesExact([
+            .. DataTypes.GetVarInt(58),
+            .. DataTypes.GetVarInt(0),
+            .. dt.GetLocation(new Location(10, 64, -5)),
+            .. DataTypes.GetVarInt(20)
+        ]);
+
+        // VibrationParticleOption (entity source=1 + VarInt entityId + Float yOffset + VarInt arrivalTicks): 58
+        AssertConsumesExact([
+            .. DataTypes.GetVarInt(58),
+            .. DataTypes.GetVarInt(1),
+            .. DataTypes.GetVarInt(99),
+            .. dt.GetFloat(1.62f),
+            .. DataTypes.GetVarInt(15)
+        ]);
+
+        // TrailParticleOption (Vec3 target + Int RGB + VarInt duration): 59
+        AssertConsumesExact([
+            .. DataTypes.GetVarInt(59),
+            .. dt.GetDouble(1.0), .. dt.GetDouble(2.0), .. dt.GetDouble(3.0),
+            .. dt.GetInt(0xAABBCC),
+            .. DataTypes.GetVarInt(40)
+        ]);
+
+        // ShriekParticleOption (VarInt delay): 115
+        AssertConsumesExact([.. DataTypes.GetVarInt(115), .. DataTypes.GetVarInt(10)]);
+    }
+
+    [Fact]
+    public void EntityAnimation263MapsRenumberedIdsToCanonicalLegacyIds()
+    {
+        Assert.Equal((byte)2, Protocol18Handler.MapEntityAnimationId263(0)); // WAKE_UP
+        Assert.Equal((byte)4, Protocol18Handler.MapEntityAnimationId263(1)); // CRITICAL_HIT
+        Assert.Equal((byte)5, Protocol18Handler.MapEntityAnimationId263(2)); // MAGIC_CRITICAL_HIT
+    }
+
+    [Fact]
+    public void ResolveTeleportCoordinatesAppliesRelativePositionAndRotationFlags()
+    {
+        var current = new Location(100.0, 64.0, -50.0);
+        // All 5 relative bits set: X(1) | Y(2) | Z(4) | Y_ROT(8) | X_ROT(16) = 0x1F
+        var (locAllRel, yawAllRel, pitchAllRel) = Protocol18Handler.ResolveTeleportCoordinates(
+            new Location(1.5, -2.0, 3.25), 15.0f, -5.0f, 0x1F, current, 90.0f, 10.0f);
+        Assert.Equal(101.5, locAllRel.X, 6);
+        Assert.Equal(62.0, locAllRel.Y, 6);
+        Assert.Equal(-46.75, locAllRel.Z, 6);
+        Assert.Equal(105.0f, yawAllRel, 4);
+        Assert.Equal(5.0f, pitchAllRel, 4);
+
+        // Mixed bits: only Y(2) and Y_ROT(8) relative
+        var (locMixed, yawMixed, pitchMixed) = Protocol18Handler.ResolveTeleportCoordinates(
+            new Location(5.0, 2.0, 7.0), -30.0f, 20.0f, 0x0A, current, 45.0f, 10.0f);
+        Assert.Equal(5.0, locMixed.X, 6);
+        Assert.Equal(66.0, locMixed.Y, 6);
+        Assert.Equal(7.0, locMixed.Z, 6);
+        Assert.Equal(15.0f, yawMixed, 4);
+        Assert.Equal(20.0f, pitchMixed, 4);
+    }
+
+    [Fact]
+    public void BundledTranslationsInclude263ItemsBlocksAndEntities()
+    {
+        ChatParser.InitTranslations();
+        Assert.Equal("Poplar Planks", ChatParser.TranslateString("block.minecraft.poplar_planks"));
+        Assert.Equal("White Cushion", ChatParser.TranslateString("item.minecraft.white_cushion"));
+        Assert.Equal("Cushion", ChatParser.TranslateString("entity.minecraft.cushion"));
+        Assert.Equal("Poplar Boat", ChatParser.TranslateString("entity.minecraft.poplar_boat"));
     }
 
     [Fact]
