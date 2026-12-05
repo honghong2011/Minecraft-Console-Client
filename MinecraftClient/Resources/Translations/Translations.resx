@@ -1895,6 +1895,9 @@ You can use "/chunk status {0:0.0} {1:0.0} {2:0.0}" to check the chunk loading s
   <data name="extra.advancements_skipped_dump" xml:space="preserve">
     <value>Advancements packet dump ({0} bytes): {1}</value>
   </data>
+  <data name="extra.chunk_section_misaligned" xml:space="preserve">
+    <value>Chunk section at X:{0} Z:{1} left {3} unread byte(s) of {2} (protocol {4}). Terrain data may be inaccurate for this version.</value>
+  </data>
   <data name="extra.inventory_disabled" xml:space="preserve">
     <value>Inventories are currently not handled for that MC version.</value>
   </data>

@@ -1698,9 +1698,22 @@ namespace MinecraftClient.Protocol.Handlers
                                     dataTypes.SkipNextVarInt(packetData); // Biomes
                             }
 
+                            // 1.17+ (Vanilla ClientboundLevelChunkPacketData): the section data is a length-prefixed
+                            // byte array (ByteBufCodecs.byteArray), separate from the trailing block-entity list.
+                            // Isolating it keeps a section-parsing hiccup from desynchronizing block entity NBT.
                             var dataSize = dataTypes.ReadNextVarInt(packetData); // Size
+                            var sectionData = dataTypes.ReadData(dataSize, packetData);
+                            var sectionQueue = new Queue<byte>(sectionData);
+                            pTerrain.ProcessChunkColumnData(chunkX, chunkZ, verticalStripBitmask, sectionQueue);
+                            if (sectionQueue.Count != 0 && Settings.Config.Logging.DebugMessages)
+                            {
+                                // Section decoding did not consume exactly dataSize bytes. The isolated buffer
+                                // keeps this from corrupting the trailing block entity data, but it should be
+                                // reported so the terrain decoder can be fixed.
+                                log.Warn(string.Format(Translations.extra_chunk_section_misaligned,
+                                    chunkX, chunkZ, dataSize, sectionQueue.Count, protocolVersion));
+                            }
 
-                            pTerrain.ProcessChunkColumnData(chunkX, chunkZ, verticalStripBitmask, packetData);
                             ProcessChunkBlockEntityData(chunkX, chunkZ, packetData);
                             Interlocked.Decrement(ref handler.GetWorld().chunkLoadNotCompleted);
 

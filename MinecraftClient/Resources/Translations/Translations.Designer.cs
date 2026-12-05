@@ -5666,6 +5666,15 @@ namespace MinecraftClient {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Chunk section at X:{0} Z:{1} left {3} unread byte(s) of {2} (protocol {4}). Terrain data may be inaccurate for this version..
+        /// </summary>
+        internal static string extra_chunk_section_misaligned {
+            get {
+                return ResourceManager.GetString("extra.chunk_section_misaligned", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Inventories are currently not handled for that MC version..
         /// </summary>
         internal static string extra_inventory_disabled {
