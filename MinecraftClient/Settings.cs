@@ -221,7 +221,8 @@ namespace MinecraftClient
                     string config = matchComment.Groups[1].Value, comment = matchComment.Groups[2].Value;
                     if (config.Length > 0)
                         newConfig.Append(config).Append(' ', Math.Max(1, CommentsAlignPosition - config.Length) - 1);
-                    string? comment_trans = ConfigComments.ResourceManager.GetString(comment);
+                    string? comment_trans = ConfigCommentLocalizer.GetComment(comment, Config.Main.Advanced.Language)
+                        ?? ConfigComments.ResourceManager.GetString(comment);
                     if (string.IsNullOrEmpty(comment_trans))
                         newConfig.Append("# ").AppendLine(comment.ReplaceLineEndings());
                     else

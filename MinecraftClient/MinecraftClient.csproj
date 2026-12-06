@@ -26,6 +26,9 @@
     <EmbeddedResource Include="Mcp\Prompts\MccMcpOperatorPrompt.md" LogicalName="MccMcpOperatorPrompt.md" />
     <EmbeddedResource Include="Tui\MinimapBlockColors.json" LogicalName="MinimapBlockColors.json" />
     <EmbeddedResource Include="Tui\MinimapEntityCategories.json" LogicalName="MinimapEntityCategories.json" />
+    <!-- Translated configuration comments are embedded in the main assembly: satellite assemblies are
+         not part of the published single file executable, so they would never reach the user. -->
+    <EmbeddedResource Include="Resources\ConfigComments\comments\*.json" LogicalName="ConfigComments.comments.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Protocol\Handlers\Compression\**" />
