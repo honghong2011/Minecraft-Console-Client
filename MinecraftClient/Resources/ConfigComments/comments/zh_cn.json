@@ -229,7 +229,7 @@
   "Main.Advanced.ignore_invalid_playername": "忽略无效的玩家名称",
   "Main.Advanced.internal_cmd_char": "可使用 \"none\"、\"slash\"(/) 或 \"backslash\"(\\)。",
   "Main.Advanced.inventory_handling": "切换物品栏处理。",
-  "Main.Advanced.language": "填写游戏内区域代码，参见 https://mccteam.github.io/r/l-code.html",
+  "Main.Advanced.language": "填写游戏内语言代码，参见 https://mccteam.github.io/r/l-code.html",
   "Main.Advanced.load_forge_mod_translations": "当服务器通告其 mod ID 时，从本地 Forge 模组 jar 中加载翻译。默认关闭。",
   "Main.Advanced.load_resourcepack_translations": "从服务器资源包加载翻译，并在本地缓存提取出的语言条目，以便更快复用。",
   "Main.Advanced.max_chat_message_length": "覆盖最大聊天消息长度。设为 0 表示使用默认值（1.10 及以下为 100，1.11 及以上为 256）。警告：设置不当可能导致你被服务器踢出。",

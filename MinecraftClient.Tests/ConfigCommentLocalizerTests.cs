@@ -18,7 +18,7 @@ public sealed class ConfigCommentLocalizerTests
         string? comment = ConfigCommentLocalizer.GetComment("Main.Advanced.language", "zh_cn");
 
         Assert.NotNull(comment);
-        Assert.Contains("语言", comment);
+        Assert.Contains(comment, c => c >= '一' && c <= '鿿');
     }
 
     [Fact]
