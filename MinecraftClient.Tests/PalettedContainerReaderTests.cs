@@ -175,6 +175,48 @@ public sealed class PalettedContainerReaderTests
     }
 
     [Fact]
+    public void StorageOrderMapsFlattenedIndexToXThenZThenY()
+    {
+        const int bitsPerEntry = 4;
+        const int valuesPerLong = 64 / bitsPerEntry;
+        int longCount = LongCountForBlockStates(bitsPerEntry);
+
+        List<byte> buffer = new();
+        buffer.Add(bitsPerEntry);
+        WriteVarInt(buffer, 4); // Palette length
+        WriteVarInt(buffer, 16); // Palette entry 0
+        WriteVarInt(buffer, 17); // Palette entry 1
+        WriteVarInt(buffer, 18); // Palette entry 2
+        WriteVarInt(buffer, 19); // Palette entry 3
+
+        // Flat storage index i decomposes as (y << 8) | (z << 4) | x, with X fastest. Encode one palette
+        // value per axis so a transposed axis becomes visible at a single block coordinate.
+        for (int longIndex = 0; longIndex < longCount; longIndex++)
+        {
+            long packed = 0;
+            for (int entry = 0; entry < valuesPerLong; entry++)
+            {
+                int flatIndex = longIndex * valuesPerLong + entry;
+                if (flatIndex >= PalettedContainerReader.BlockStateEntryCount)
+                    break;
+                int value = ((flatIndex >> 8) & 1) * 2 + ((flatIndex >> 4) & 1);
+                packed |= (long)value << (entry * bitsPerEntry);
+            }
+            WriteLong(buffer, packed);
+        }
+
+        Chunk? chunk = ReadBlockStates(Current, buffer, out int consumed, out Queue<byte> cache);
+
+        Assert.NotNull(chunk);
+        Assert.Equal(16, chunk![0, 0, 0].StateId);
+        Assert.Equal(16, chunk[1, 0, 0].StateId); // X step: flat index 1
+        Assert.Equal(17, chunk[0, 0, 1].StateId); // Z step: flat index 16
+        Assert.Equal(18, chunk[0, 1, 0].StateId); // Y step: flat index 256
+        Assert.Equal(buffer.Count, consumed);
+        Assert.Empty(cache);
+    }
+
+    [Fact]
     public void IndirectPaletteReadsDataArrayLengthBefore1215()
     {
         const int bitsPerEntry = 4;

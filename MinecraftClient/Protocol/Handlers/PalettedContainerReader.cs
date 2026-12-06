@@ -127,7 +127,10 @@ namespace MinecraftClient.Protocol.Handlers
                     else
                         blockId = containerValue;
 
-                    chunk.SetWithoutCheck(valueIndex & 15, (valueIndex >> 4) & 15, valueIndex >> 8, new Block((ushort)blockId));
+                    // Vanilla storage order is X fastest, then Z, then Y, so a flat index decomposes as
+                    // (y << 8) | (z << 4) | x. Reading Y and Z straight out of the flat index transposes the
+                    // two axes and moves every block to the wrong height.
+                    chunk.SetWithoutCheck(valueIndex & 15, valueIndex >> 8, (valueIndex >> 4) & 15, new Block((ushort)blockId));
                 }
             }
 
