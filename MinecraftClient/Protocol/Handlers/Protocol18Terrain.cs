@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 //using System.Linq;
 //using System.Text;
 using MinecraftClient.Mapping;
@@ -19,113 +18,6 @@ namespace MinecraftClient.Protocol.Handlers
         private readonly IMinecraftComHandler handler = handler;
 
         /// <summary>
-        /// Reading the "Block states" field: consists of 4096 entries, representing all the blocks in the chunk section.
-        /// </summary>
-        /// <param name="cache">Cache for reading data</param>
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        private Chunk? ReadBlockStatesField(Queue<byte> cache)
-        {
-            // read Block states (Type: Paletted Container)
-            byte bitsPerEntry = dataTypes.ReadNextByte(cache);
-
-            // 1.18(1.18.1) add a pattle named "Single valued" to replace the vertical strip bitmask in the old
-            if (bitsPerEntry == 0 && protocolversion >= Protocol18Handler.MC_1_18_1_Version)
-            {
-                // Palettes: Single valued - 1.18(1.18.1) and above
-                ushort blockId = (ushort)dataTypes.ReadNextVarInt(cache);
-                Block block = new(blockId);
-
-                if (protocolversion < Protocol18Handler.MC_1_21_5_Version)
-                    dataTypes.SkipNextVarInt(cache); // Data Array Length will be zero (removed in 1.21.5)
-
-                // Empty chunks will not be stored
-                if (block.Type == Material.Air)
-                    return null;
-
-                // Warning: If you need to support modification of block data, you need to create 4096 objects here
-                Chunk chunk = new();
-                for (int blockY = 0; blockY < Chunk.SizeY; blockY++)
-                    for (int blockZ = 0; blockZ < Chunk.SizeZ; blockZ++)
-                        for (int blockX = 0; blockX < Chunk.SizeX; blockX++)
-                            chunk.SetWithoutCheck(blockX, blockY, blockZ, block);
-                return chunk;
-            }
-            else
-            {
-                // Palettes: Indirect or Direct
-                bool usePalette = (bitsPerEntry <= 8);
-
-                // Indirect Mode: For block states with bits per entry <= 4, 4 bits are used to represent a block.
-                if (bitsPerEntry < 4) bitsPerEntry = 4;
-
-                // Direct Mode: Bit mask covering bitsPerEntry bits
-                // EG, if bitsPerEntry = 5, valueMask = 00011111 in binary
-                uint valueMask = (uint)((1 << bitsPerEntry) - 1);
-
-                int paletteLength = usePalette ? dataTypes.ReadNextVarInt(cache) : 0; // Assume zero when length is absent
-
-                Span<uint> palette = paletteLength < 256 ? stackalloc uint[paletteLength] : new uint[paletteLength];
-                for (int i = 0; i < paletteLength; i++)
-                    palette[i] = (uint)dataTypes.ReadNextVarInt(cache);
-
-                //// Block IDs are packed in the array of 64-bits integers
-                if (protocolversion < Protocol18Handler.MC_1_21_5_Version)
-                    dataTypes.SkipNextVarInt(cache); // Entry length (removed in 1.21.5)
-                Span<byte> entryDataByte = stackalloc byte[8];
-                Span<long> entryDataLong = MemoryMarshal.Cast<byte, long>(entryDataByte); // Faster than MemoryMarshal.Read<long>
-
-                Chunk chunk = new();
-                int startOffset = 64; // Read the first data immediately
-                for (int blockY = 0; blockY < Chunk.SizeY; blockY++)
-                {
-                    for (int blockZ = 0; blockZ < Chunk.SizeZ; blockZ++)
-                    {
-                        for (int blockX = 0; blockX < Chunk.SizeX; blockX++)
-                        {
-                            // Calculate location of next block ID inside the array of Longs
-                            if ((startOffset += bitsPerEntry) > (64 - bitsPerEntry))
-                            {
-                                // In MC 1.16+, padding is applied to prevent overlapping between Longs:
-                                // [     LONG INTEGER     ][     LONG INTEGER     ]
-                                // [Block][Block][Block]XXX[Block][Block][Block]XXX
-
-                                // When overlapping, move forward to the beginning of the next Long
-                                startOffset = 0;
-                                dataTypes.ReadDataReverse(cache, entryDataByte); // read long
-                            }
-
-                            uint blockId = (uint)(entryDataLong[0] >> startOffset) & valueMask;
-
-                            // Map small IDs to actual larger block IDs
-                            if (usePalette)
-                            {
-                                if (paletteLength <= blockId)
-                                {
-                                    int blockNumber = (blockY * Chunk.SizeZ + blockZ) * Chunk.SizeX + blockX;
-                                    throw new IndexOutOfRangeException(String.Format("Block ID {0} is outside Palette range 0-{1}! (bitsPerBlock: {2}, blockNumber: {3})",
-                                        blockId,
-                                        paletteLength - 1,
-                                        bitsPerEntry,
-                                        blockNumber));
-                                }
-
-                                blockId = palette[(int)blockId];
-                            }
-
-                            // NOTICE: In the future a single ushort may not store the entire block id;
-                            // the Block class may need to change if block state IDs go beyond 65535
-                            Block block = new((ushort)blockId);
-
-                            // We have our block, save the block into the chunk
-                            chunk.SetWithoutCheck(blockX, blockY, blockZ, block);
-                        }
-                    }
-                }
-                return chunk;
-            }
-        }
-
-        /// <summary>
         /// Process chunk column data from the server and (un)load the chunk from the Minecraft world - 1.17 and above
         /// </summary>
         /// <param name="chunkX">Chunk X location</param>
@@ -137,20 +29,51 @@ namespace MinecraftClient.Protocol.Handlers
         public void ProcessChunkColumnData(int chunkX, int chunkZ, ulong[]? verticalStripBitmask, Queue<byte> cache)
         {
             World world = handler.GetWorld();
+            Dimension dimension = World.GetDimension();
 
-            int chunkColumnSize = (World.GetDimension().height + 15) / 16; // Round up
+            int chunkColumnSize = (dimension.height + 15) / 16; // Round up
 
             if (protocolversion >= Protocol18Handler.MC_1_17_Version)
             {
                 // 1.17 and above chunk format
                 // Unloading chunks is handled by a separate packet
 
-                for (int chunkY = 0; chunkY < chunkColumnSize; chunkY++)
+                if (protocolversion >= Protocol18Handler.MC_1_18_1_Version)
                 {
-                    int lastChunkY;
-                    if (protocolversion == Protocol18Handler.MC_1_17_Version || protocolversion == Protocol18Handler.MC_1_17_1_Version)
+                    // 1.18.1 and above always contains all chunk sections in the data, and the section
+                    // buffer holds exactly one block state container plus one biome container per
+                    // section. The section count therefore follows from the remaining bytes instead of
+                    // the dimension height, which is unknown for custom dimensions and used to leave
+                    // whole sections unread.
+                    int consumed = 0;
+                    List<Chunk?> sections = PalettedContainerReader.ReadSections(dataTypes, protocolversion, cache, ref consumed);
+
+                    // Size the column so that every section the server actually sent fits, even when the
+                    // dimension height is unknown or does not match the payload.
+                    int columnSize = Math.Max(chunkColumnSize, sections.Count);
+                    int lastSection = sections.Count - 1;
+                    for (int chunkY = 0; chunkY < sections.Count; chunkY++)
+                        world.StoreChunk(chunkX, chunkY, chunkZ, columnSize, sections[chunkY], chunkY == lastSection);
+
+                    if (sections.Count != chunkColumnSize)
                     {
-                        lastChunkY = 0;
+                        handler.GetLogger().Debug(string.Format(
+                            Translations.debug_chunk_section_count_mismatch,
+                            dimension.Name, dimension.height, chunkColumnSize, sections.Count));
+                    }
+                }
+                else
+                {
+                    // 1.17 and 1.17.1 need the vertical strip bitmask to know if a chunk section is included
+                    for (int chunkY = 0; chunkY < chunkColumnSize; chunkY++)
+                    {
+                        if ((verticalStripBitmask![chunkY / 64] & (1UL << (chunkY % 64))) == 0)
+                            continue;
+
+                        // Non-air block count inside chunk section, for lighting purposes
+                        dataTypes.ReadNextShort(cache);
+
+                        int lastChunkY = 0;
                         for (int i = verticalStripBitmask!.Length - 1; i >= 0; --i)
                         {
                             if (verticalStripBitmask![i] != 0)
@@ -159,67 +82,14 @@ namespace MinecraftClient.Protocol.Handlers
                                 break;
                             }
                         }
-                    }
-                    else
-                    {
-                        lastChunkY = chunkColumnSize - 1;
-                    }
 
-                    // 1.18 and above always contains all chunk section in data
-                    // 1.17 and 1.17.1 need vertical strip bitmask to know if the chunk section is included
-                    if ((protocolversion >= Protocol18Handler.MC_1_18_1_Version) ||
-                        ((verticalStripBitmask![chunkY / 64] & (1UL << (chunkY % 64))) != 0))
-                    {
-                        // Non-air block count inside chunk section, for lighting purposes
-                        int blockCnt = dataTypes.ReadNextShort(cache);
-
-                        if (protocolversion >= Protocol18Handler.MC_26_1_Version)
-                            dataTypes.ReadNextShort(cache); // Fluid count (26.1+)
-
-                        // Read Block states (Type: Paletted Container)
-                        Chunk? chunk = ReadBlockStatesField(cache);
+                        int consumed = 0;
+                        Chunk? chunk = PalettedContainerReader.ReadBlockStates(dataTypes, protocolversion, cache, ref consumed);
 
                         //We have our chunk, save the chunk into the world
                         world.StoreChunk(chunkX, chunkY, chunkZ, chunkColumnSize, chunk, chunkY == lastChunkY);
-
-                        // Skip Read Biomes (Type: Paletted Container) - 1.18(1.18.1) and above
-                        if (protocolversion >= Protocol18Handler.MC_1_18_1_Version)
-                        {
-                            byte bitsPerEntryBiome = dataTypes.ReadNextByte(cache); // Bits Per Entry
-                            if (bitsPerEntryBiome == 0)
-                            {
-                                dataTypes.SkipNextVarInt(cache); // Value
-                                if (protocolversion < Protocol18Handler.MC_1_21_5_Version)
-                                    dataTypes.SkipNextVarInt(cache); // Data Array Length (removed in 1.21.5)
-                            }
-                            else
-                            {
-                                if (bitsPerEntryBiome <= 3)
-                                {
-                                    int paletteLength = dataTypes.ReadNextVarInt(cache); // Palette Length
-                                    for (int i = 0; i < paletteLength; i++)
-                                        dataTypes.SkipNextVarInt(cache); // Palette
-                                }
-                                if (protocolversion >= Protocol18Handler.MC_1_21_5_Version)
-                                {
-                                    // 1.21.5: No VarInt length prefix; calculate from bits per entry
-                                    // Biome container has 64 entries (4x4x4)
-                                    // Uses SimpleBitStorage: valuesPerLong = 64/bitsPerEntry, longs = ceil(64/valuesPerLong)
-                                    int valuesPerLong = 64 / bitsPerEntryBiome;
-                                    int dataArrayLength = (64 + valuesPerLong - 1) / valuesPerLong;
-                                    dataTypes.DropData(dataArrayLength * 8, cache);
-                                }
-                                else
-                                {
-                                    int dataArrayLength = dataTypes.ReadNextVarInt(cache); // Data Array Length
-                                    dataTypes.DropData(dataArrayLength * 8, cache); // Data Array
-                                }
-                            }
-                        }
                     }
                 }
-                // Don't worry about skipping remaining data since there is no useful data afterwards in 1.9
-                // (plus, it would require parsing the tile entity lists' NBT)
             }
         }
 

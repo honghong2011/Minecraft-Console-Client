@@ -363,16 +363,48 @@ namespace MinecraftClient.Mapping
             throw new KeyNotFoundException($"Dimension '{name}' not found in dimensions dictionary.");
         }
 
+        /// <summary>
+        /// Register one of the three vanilla dimension types with its real height when the server did not
+        /// send a dimension registry we could read. The previous placeholder used <see cref="Dimension"/>
+        /// defaults (256 blocks tall, minimum Y 0), which is wrong for the overworld and made the terrain
+        /// decoder expect 16 chunk sections instead of the 24 the overworld actually has.
+        /// </summary>
         private static bool TryStoreDefaultVanillaDimension(string name)
         {
             var normalizedName = name.StartsWith("minecraft:")
                 ? name
                 : "minecraft:" + name;
 
-            if (normalizedName is not ("minecraft:overworld" or "minecraft:the_nether" or "minecraft:the_end"))
+            Dictionary<string, object>? dimensionType = normalizedName switch
+            {
+                "minecraft:overworld" => new Dictionary<string, object>
+                {
+                    { "min_y", -64 },
+                    { "height", 384 },
+                    { "logical_height", 384 },
+                    { "effects", "minecraft:overworld" },
+                },
+                "minecraft:the_nether" => new Dictionary<string, object>
+                {
+                    { "min_y", 0 },
+                    { "height", 256 },
+                    { "logical_height", 128 },
+                    { "effects", "minecraft:the_nether" },
+                },
+                "minecraft:the_end" => new Dictionary<string, object>
+                {
+                    { "min_y", 0 },
+                    { "height", 256 },
+                    { "logical_height", 256 },
+                    { "effects", "minecraft:the_end" },
+                },
+                _ => null,
+            };
+
+            if (dimensionType is null)
                 return false;
 
-            StoreOneDimension(name, new Dictionary<string, object>());
+            StoreOneDimension(name, dimensionType);
             return true;
         }
 

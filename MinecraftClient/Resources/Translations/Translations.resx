@@ -1685,6 +1685,9 @@ You can use "/chunk status {0:0.0} {1:0.0} {2:0.0}" to check the chunk loading s
   <data name="config.write.fail" xml:space="preserve">
     <value>Failed to write to settings file {0}</value>
   </data>
+  <data name="debug.chunk_section_count_mismatch" xml:space="preserve">
+    <value>Chunk section count mismatch in dimension {0} (height {1}): expected {2} section(s) but the packet contained {3}.</value>
+  </data>
   <data name="debug.color_test" xml:space="preserve">
     <value>Color test: Your terminal should display {0}</value>
   </data>
@@ -1896,7 +1899,7 @@ You can use "/chunk status {0:0.0} {1:0.0} {2:0.0}" to check the chunk loading s
     <value>Advancements packet dump ({0} bytes): {1}</value>
   </data>
   <data name="extra.chunk_section_misaligned" xml:space="preserve">
-    <value>Chunk section at X:{0} Z:{1} left {3} unread byte(s) of {2} (protocol {4}). Terrain data may be inaccurate for this version.</value>
+    <value>Chunk section at X:{0} Z:{1} left {2} unread byte(s) of {3} (protocol {4}). Terrain data may be inaccurate for this version.</value>
   </data>
   <data name="extra.inventory_disabled" xml:space="preserve">
     <value>Inventories are currently not handled for that MC version.</value>

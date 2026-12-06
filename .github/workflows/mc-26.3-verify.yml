@@ -389,6 +389,9 @@ jobs:
               # A skipped Advancements packet means the 26.3 advancement wire layout is wrong.
               # The session survives it, but it must still fail this gate.
               'Skipped unparsable',
+              # A mis-sized chunk section buffer leaves bytes queued and spams WARN lines
+              # while the terrain stays silently wrong, so unread tail bytes must fail this gate.
+              'unread byte',
           ]
           for s in must_not_have_mcc:
               if s in mcc:
@@ -623,7 +626,7 @@ jobs:
                   fails.append(f'Missing in 26.2 mcc.log: {s}')
           if 'hello from mcc 26.2 regression' not in srv:
               fails.append('Missing chat in 26.2 server.log')
-          for s in ['Unhandled exception', 'Failed to process incoming packet', 'DecoderException', 'KeyNotFoundException', 'Disconnected by Server', 'Skipped unparsable']:
+          for s in ['Unhandled exception', 'Failed to process incoming packet', 'DecoderException', 'KeyNotFoundException', 'Disconnected by Server', 'Skipped unparsable', 'unread byte']:
               if s in mcc:
                   fails.append(f'Forbidden error in 26.2 mcc.log: {s}')
           if 'Failed to decode packet' in srv:

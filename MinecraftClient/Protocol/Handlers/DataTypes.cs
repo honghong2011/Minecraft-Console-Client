@@ -335,6 +335,47 @@ namespace MinecraftClient.Protocol.Handlers
         }
 
         /// <summary>
+        /// Read an integer from a cache of bytes and remove it from the cache,
+        /// adding the number of consumed bytes to <paramref name="consumed"/>.
+        /// </summary>
+        /// <param name="cache">Cache of bytes to read from</param>
+        /// <param name="consumed">Running count of bytes consumed, incremented in place</param>
+        /// <returns>The integer</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+        public int ReadNextVarIntTracked(Queue<byte> cache, ref int consumed)
+        {
+            int i = 0;
+            int j = 0;
+            byte b;
+            do
+            {
+                b = cache.Dequeue();
+                consumed++;
+                i |= (b & 0x7F) << j++ * 7;
+                if (j > 5) throw new OverflowException("VarInt too big");
+            } while ((b & 0x80) == 128);
+
+            return i;
+        }
+
+        /// <summary>
+        /// Skip a VarInt from a cache of bytes with better performance,
+        /// adding the number of skipped bytes to <paramref name="consumed"/>.
+        /// </summary>
+        /// <param name="cache">Cache of bytes to read from</param>
+        /// <param name="consumed">Running count of bytes consumed, incremented in place</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+        public void SkipNextVarIntTracked(Queue<byte> cache, ref int consumed)
+        {
+            while (true)
+            {
+                consumed++;
+                if ((ReadNextByte(cache) & 0x80) != 128)
+                    break;
+            }
+        }
+
+        /// <summary>
         /// Skip a VarInt from a cache of bytes with better performance
         /// </summary>
         /// <param name="cache">Cache of bytes to read from</param>

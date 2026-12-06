@@ -5036,6 +5036,15 @@ namespace MinecraftClient {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Chunk section count mismatch in dimension {0} (height {1}): expected {2} section(s) but the packet contained {3}..
+        /// </summary>
+        internal static string debug_chunk_section_count_mismatch {
+            get {
+                return ResourceManager.GetString("debug.chunk_section_count_mismatch", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Color test: Your terminal should display {0}.
         /// </summary>
         internal static string debug_color_test {
@@ -5666,7 +5675,7 @@ namespace MinecraftClient {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Chunk section at X:{0} Z:{1} left {3} unread byte(s) of {2} (protocol {4}). Terrain data may be inaccurate for this version..
+        ///   Looks up a localized string similar to Chunk section at X:{0} Z:{1} left {2} unread byte(s) of {3} (protocol {4}). Terrain data may be inaccurate for this version..
         /// </summary>
         internal static string extra_chunk_section_misaligned {
             get {
