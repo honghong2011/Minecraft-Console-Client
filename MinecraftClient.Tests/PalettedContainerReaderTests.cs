@@ -23,6 +23,14 @@ public sealed class PalettedContainerReaderTests
     /// <summary>26.1 added the fluid count to the section header.</summary>
     private const int Since261 = Protocol18Handler.MC_26_1_Version;
 
+    /// <summary>
+    /// Block state id that no palette maps to air. The reader drops a single valued section when its only
+    /// block is air, and the legacy <see cref="Palette112"/> fallback still in place outside a connection
+    /// decodes ids below 16 as block id 0, so these tests use an id that is solid for both the legacy and
+    /// the modern palettes instead of depending on whichever palette happens to be active.
+    /// </summary>
+    private const int NonAirStateId = 16;
+
     private const int Current = Protocol18Handler.MC_26_3_Version;
 
     private static void WriteVarInt(List<byte> buffer, int value) => buffer.AddRange(DataTypes.GetVarInt(value));
@@ -115,13 +123,13 @@ public sealed class PalettedContainerReaderTests
     {
         List<byte> buffer = new();
         buffer.Add(0x00);
-        WriteVarInt(buffer, 1); // Stone
+        WriteVarInt(buffer, NonAirStateId);
 
         Chunk? chunk = ReadBlockStates(Current, buffer, out int consumed, out Queue<byte> cache);
 
         Assert.NotNull(chunk);
-        Assert.Equal(1, chunk![0, 0, 0].StateId);
-        Assert.Equal(1, chunk[15, 15, 15].StateId);
+        Assert.Equal(NonAirStateId, chunk![0, 0, 0].StateId);
+        Assert.Equal(NonAirStateId, chunk[15, 15, 15].StateId);
         Assert.Equal(2, consumed);
         Assert.Empty(cache);
     }
@@ -131,7 +139,7 @@ public sealed class PalettedContainerReaderTests
     {
         List<byte> buffer = new();
         buffer.Add(0x00);
-        WriteVarInt(buffer, 1); // Stone
+        WriteVarInt(buffer, NonAirStateId);
         WriteVarInt(buffer, 0); // Data array length, removed in 1.21.5
 
         Chunk? chunk = ReadBlockStates(Before1215, buffer, out int consumed, out Queue<byte> cache);

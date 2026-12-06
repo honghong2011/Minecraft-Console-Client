@@ -219,11 +219,13 @@ namespace MinecraftClient.Protocol.Handlers
             {
                 // Non-air block count inside the chunk section, for lighting purposes
                 dataTypes.ReadNextShort(cache);
+                consumed += 2;
 
                 if (protocolVersion >= Protocol18Handler.MC_26_1_Version)
+                {
                     dataTypes.ReadNextShort(cache); // Fluid count (26.1+)
-
-                consumed += 4;
+                    consumed += 2;
+                }
 
                 sections.Add(ReadBlockStates(dataTypes, protocolVersion, cache, ref consumed));
                 SkipBiomes(dataTypes, protocolVersion, cache, ref consumed);
